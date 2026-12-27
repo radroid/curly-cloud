@@ -4,7 +4,7 @@ import type { Ways } from '@/lib/match/score'
 import { measure, reportText, roleSubject, summary, threshold, type Subject } from './subject'
 
 const LIKE_RAJ: Ways = { direction: 5, disagreement: 4, communication: 3, customers: 4 }
-const UNLIKE_RAJ: Ways = { direction: 1, disagreement: 1, place: 5, 'ai-use': 1 }
+const UNLIKE_RAJ: Ways = { direction: 1, disagreement: 1, pace: 1, 'ai-use': 1 }
 
 const say = (s: Subject, team: Ways): string => {
   const m = measure(s, team)

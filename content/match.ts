@@ -13,25 +13,24 @@ export const AXES = [
   { id: 'communication', label: 'Communication', low: 'Talk it through', high: 'Write it down' },
   { id: 'customers', label: 'Customers', low: 'Behind the scenes', high: 'In the room' },
   { id: 'shipping', label: 'Shipping', low: 'Prove it first', high: 'Ship and learn' },
-  { id: 'place', label: 'Place', low: 'Remote', high: 'In the office' },
   { id: 'ai-use', label: 'AI at work', low: 'By choice', high: 'Everywhere' },
 ] as const
 
 export type AxisId = (typeof AXES)[number]['id']
 
-/** Raj's ideal, chosen by him on 2026-12-27. Only he changes these. He hasn't answered pace yet. */
-export const RAJ_WAYS: Partial<Record<AxisId, Step>> = {
+/** Raj's ideal, chosen by him on 2026-12-27. Only he changes these. */
+export const RAJ_WAYS: Record<AxisId, Step> = {
+  pace: 5,
   direction: 5,
   disagreement: 4,
   communication: 3,
   customers: 4,
   shipping: 4,
-  place: 1,
   'ai-use': 4,
 }
 
-/** The ways of working Raj has answered. Nobody is asked about the others: they couldn't count. */
-export const SCORED_AXES = AXES.filter((a) => RAJ_WAYS[a.id] !== undefined)
+/** Said instead of scored: he has no preference between remote and an office, only this condition. */
+export const PLACE = 'Remote or in an office, both work for me, as long as I can work from somewhere else for part of the year.'
 
 export interface RoleRequirement {
   text: string

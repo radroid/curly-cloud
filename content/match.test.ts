@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AXES, LINE_LABELS, MATCH_ROLES, RAJ_WAYS } from './match'
+import { LINE_LABELS, MATCH_ROLES } from './match'
 import { resumeSources } from './resume'
 
 const anchors = new Set(resumeSources().map((s) => s.anchor))
@@ -18,10 +18,5 @@ describe('match roles', () => {
 
   it('labels only lines that exist', () => {
     for (const anchor of Object.keys(LINE_LABELS)) expect(anchors).toContain(anchor)
-  })
-
-  it('places Raj only on axes the page shows', () => {
-    const ids: string[] = AXES.map((a) => a.id)
-    for (const id of Object.keys(RAJ_WAYS)) expect(ids).toContain(id)
   })
 })

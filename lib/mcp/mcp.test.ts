@@ -408,7 +408,7 @@ describe('assess_fit', () => {
   const args = { role_title: 'Senior AI Engineer', job_description: 'Build MCP servers and RAG. Rust a plus.', company: 'Acme' }
 
   it('returns the assessment as structured content and a markdown summary', async () => {
-    const r = await callTool('assess_fit', { ...args, culture_notes: 'Small team, remote.', team_style: { place: 1, shipping: 4 } })
+    const r = await callTool('assess_fit', { ...args, culture_notes: 'Small team, remote.', team_style: { pace: 4, shipping: 4 } })
     expect(r.isError).toBeUndefined()
     expect(r.structuredContent).toMatchObject({
       roleTitle: 'Senior AI Engineer',
@@ -439,7 +439,7 @@ describe('assess_fit', () => {
       jobDescription: args.job_description,
       company: 'Acme',
       cultureNotes: 'Small team, remote.',
-      team: { place: 1, shipping: 4 },
+      team: { pace: 4, shipping: 4 },
       channel: 'mcp',
       clientId: expect.any(String),
       keyId: null,
