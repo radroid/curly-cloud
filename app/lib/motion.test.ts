@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { resumeSources } from '@/content/resume'
 import { NAV_SECTIONS } from './nav-sections'
 import { BOOT_SCRIPT, TIER_KEY } from './motion'
-import { THEME_KEY } from './theme'
 
 interface Env {
   stored?: string | null
@@ -13,14 +12,13 @@ interface Env {
   memory?: number
   path?: string
   hash?: string
-  theme?: string
   storageBlocked?: boolean
 }
 
 /** Run the <head> script against fake browser globals; returns the attributes it set on <html>, and where it went. */
 function run(env: Env = {}): Record<string, string> {
   const attrs: Record<string, string> = {}
-  const saved: Record<string, string | null | undefined> = { [TIER_KEY]: env.stored, [THEME_KEY]: env.theme }
+  const saved: Record<string, string | null | undefined> = { [TIER_KEY]: env.stored }
   const globals = {
     document: { documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v) } },
     localStorage: {
@@ -59,13 +57,6 @@ describe('BOOT_SCRIPT', () => {
     expect(a).not.toHaveProperty('data-tier-auto')
     expect(run({ stored: 'high', reduced: true })['data-motion']).toBe('high')
     expect(run({ stored: 'nonsense' })['data-motion']).toBe('high')
-  })
-
-  it('restores a picked Day or Night, and otherwise leaves the device to decide', () => {
-    expect(run({ theme: 'dark' })['data-theme']).toBe('dark')
-    expect(run({ theme: 'light' })['data-theme']).toBe('light')
-    expect(run({ theme: 'nonsense' })).not.toHaveProperty('data-theme')
-    expect(run()).not.toHaveProperty('data-theme')
   })
 
   it('forwards every link to a resume line or section from the old homepage', () => {

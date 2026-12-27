@@ -1,19 +1,27 @@
 import type { Metadata, Viewport } from 'next'
-import Link from 'next/link'
+import Image from 'next/image'
+import eccc from '@/content/cards/eccc.webp'
+import github from '@/content/cards/github.webp'
+import linkedin from '@/content/cards/linkedin.webp'
+import resume from '@/content/cards/resume.webp'
+import x from '@/content/cards/x.webp'
 import { LIVE_PROJECTS } from '@/content/projects'
 import { RESUME } from '@/content/resume'
 import { KingStreet } from '@/app/components/home/king-street'
-import { PAGE_COLOR } from '@/app/lib/theme'
+import { Peek } from '@/app/components/home/peek'
+import { SiteLink } from '@/app/components/home/site-link'
+import { Story } from '@/app/components/home/story'
+import { CARD, EASE, STRONG } from '@/app/components/home/styles'
 
 export const metadata: Metadata = {
   alternates: { canonical: '/', types: { 'text/plain': '/llms.txt' } },
 }
 
-// A pick on the Day/Night switch updates these (king-street.tsx).
+// --color-home in app/global.css, for the browser's own bars.
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: PAGE_COLOR.light },
-    { media: '(prefers-color-scheme: dark)', color: PAGE_COLOR.dark },
+    { media: '(prefers-color-scheme: light)', color: '#fafaf8' },
+    { media: '(prefers-color-scheme: dark)', color: '#171918' },
   ],
   colorScheme: 'light dark',
 }
@@ -32,63 +40,73 @@ const personJsonLd = {
   knowsAbout: ['Model Context Protocol', 'Retrieval-augmented generation', 'LLM evaluation', 'AI agents', 'TypeScript', 'Python'],
 }
 
-// Day turns to night over two seconds, in step with the scene. Set wherever a colour is, since it doesn't reach children.
-const EASE = 'transition-colors duration-[2s]'
-const STRONG = `font-medium text-home-ink ${EASE}`
-// The padding makes a 44 px target without moving the line.
-const LINK = `-my-2.5 inline-block py-2.5 text-home-ink underline decoration-dotted underline-offset-4 ${EASE}`
-
 function profile(label: string): string {
   const link = RESUME.links.find((l) => l.label === label)
   if (!link) throw new Error(`content/resume.ts has no ${label} link`)
   return link.href
 }
 
-function TextLink({ href, children }: { href: string; children: React.ReactNode }): React.ReactNode {
-  if (href.startsWith('/')) {
-    return (
-      <Link href={href} className={LINK}>
-        {children}
-      </Link>
-    )
-  }
-  return (
-    <a href={href} target="_blank" rel="noopener" className={LINK}>
-      {children}
-    </a>
-  )
-}
-
 /** The front door: a raccoon on King Street, who Raj is, and what's live. The resume is at /resume. */
 export default function Home(): React.ReactNode {
   return (
-    <div className={`home-root min-h-dvh bg-home leading-[1.65] text-home-dim ${EASE}`}>
+    <div className={`home-root min-h-dvh overflow-x-clip bg-home leading-[1.65] text-home-dim ${EASE}`}>
       <main id="main" className="mx-auto max-w-[600px] pb-18 pt-10">
         <KingStreet />
         <div className="mx-auto mt-6 max-w-[460px] px-6">
           <div className="space-y-[18px]">
             <p>Hey,</p>
             <h1 className="text-base font-normal">
-              I’m <b className={STRONG}>Raj</b>, an <b className={STRONG}>AI engineer</b> based in <b className={STRONG}>Toronto</b>.
+              I’m{' '}
+              <Peek word="Raj">
+                <Image
+                  src="/raj-avatar.webp"
+                  alt="Raj, drawn: curly black hair, a beard and a big smile"
+                  width={136}
+                  height={136}
+                  className={`w-34 max-w-none ${CARD}`}
+                />
+              </Peek>
+              , an <b className={STRONG}>AI engineer</b> in{' '}
+              <Peek word="Toronto" lean="right">
+                {(['day', 'night'] as const).map((time) => (
+                  <Image
+                    key={time}
+                    src={`/scene/toronto-${time}.svg`}
+                    alt="The Toronto skyline from the islands, with the CN Tower"
+                    width={176}
+                    height={128}
+                    unoptimized
+                    className={`w-46 max-w-none ${CARD} ${time === 'day' ? 'night:hidden' : 'hidden night:block'}`}
+                  />
+                ))}
+              </Peek>
+              . I build AI features that make it past the demo.
             </h1>
-            <p>{RESUME.pitch}</p>
+            <Story />
             <p>
-              My <TextLink href="/resume">resume</TextLink> shows how well we’d match. Find me on <TextLink href={profile('LinkedIn')}>LinkedIn</TextLink> or{' '}
-              <TextLink href={profile('GitHub')}>GitHub</TextLink>.
+              My <SiteLink word="resume" href="/resume" name="Resume" picture={resume} /> can tell you how well we’d match. I’m also on{' '}
+              <SiteLink word="LinkedIn" href={profile('LinkedIn')} picture={linkedin} />, <SiteLink word="GitHub" href={profile('GitHub')} picture={github} />{' '}
+              and <SiteLink word="X" href="https://x.com/curlycloud__" picture={x} />.
             </p>
           </div>
           <h2 className={`mb-2.5 mt-[30px] ${STRONG}`}>Live now</h2>
           <ul>
             {LIVE_PROJECTS.map((p) => (
-              <li key={p.href} className={`border-t border-home-rule py-2.5 text-[15px] leading-normal ${EASE}`}>
-                <TextLink href={p.href}>{p.name}</TextLink>
-                {p.about && <span className="block">{p.about}</span>}
+              <li key={p.href} className={`flex flex-wrap justify-between gap-x-4 border-t border-home-rule py-[11px] text-[15px] leading-normal ${EASE}`}>
+                <SiteLink word={p.name} href={p.href} picture={p.picture} />
+                {p.about && <span>{p.about}</span>}
               </li>
             ))}
           </ul>
           <p className={`mt-8 text-[13px] leading-6 ${EASE}`}>
             The street has Toronto’s weather right now. Data source:{' '}
-            <TextLink href="https://eccc-msc.github.io/open-data/licence/readme_en">Environment and Climate Change Canada</TextLink>.
+            <SiteLink
+              word="Environment and Climate Change Canada"
+              href="https://eccc-msc.github.io/open-data/licence/readme_en"
+              name="Open data licence"
+              picture={eccc}
+            />
+            .
           </p>
         </div>
       </main>

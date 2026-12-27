@@ -47,6 +47,32 @@
   --animate-travel: travel 5s cubic-bezier(0.6, 0, 0.4, 1) 3 both;
   --animate-blink: blink 1s steps(2) infinite;
 
+  /* The small pictures in the homepage's story (app/components/home/story.tsx). */
+  --animate-sink: sink 1.6s cubic-bezier(0.5, 0, 0.3, 1);
+  --animate-depart: depart 2.2s 0.2s cubic-bezier(0.5, 0, 0.3, 1);
+
+  @keyframes sink {
+    0%,
+    10% {
+      transform: translateY(-13px);
+    }
+    35%,
+    50% {
+      transform: translateY(-7px);
+    }
+    75%,
+    82% {
+      transform: translateY(-3.5px);
+    }
+  }
+  @keyframes depart {
+    45% {
+      transform: translateX(20px);
+    }
+    45.1% {
+      transform: translateX(-20px);
+    }
+  }
   @keyframes flash {
     0%,
     60% {
@@ -211,18 +237,11 @@ body {
 }
 
 /* ── Day and night on the homepage ───────────────────────────────────────────
-   The device's setting decides; a pick on the switch sets data-theme (app/lib/theme.ts). The colours
-   are light-dark() tokens, so everything follows color-scheme. Scoped, because a pick stays on <html>
-   when a link leads to a page that has only one look. */
+   The device's light or dark setting decides. The colours are light-dark() tokens, so they follow
+   color-scheme. */
 
 html:has(.home-root) {
   color-scheme: light dark;
-}
-html[data-theme='light']:has(.home-root) {
-  color-scheme: light;
-}
-html[data-theme='dark']:has(.home-root) {
-  color-scheme: dark;
 }
 html:has(.home-root) body {
   background: var(--color-home);
@@ -230,16 +249,7 @@ html:has(.home-root) body {
 }
 
 /* `night:` applies when the homepage shows its night look. */
-@custom-variant night {
-  &:where([data-theme='dark'] *) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme='light']) *) {
-      @slot;
-    }
-  }
-}
+@custom-variant night (@media (prefers-color-scheme: dark));
 
 /* ── Mac OS System 1 (1984) — scoped to /mac ─────────────────────────────── */
 
