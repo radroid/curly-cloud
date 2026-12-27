@@ -1,10 +1,10 @@
 'use client'
 
-import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
-import { Peek } from './peek'
-import { CARD, STRONG } from './styles'
-import { TextLink } from './text-link'
+import openInvite from '@/content/cards/open-invite.webp'
+import t3Code from '@/content/cards/t3-code.webp'
+import { SiteLink } from './site-link'
+import { STRONG } from './styles'
 
 /** How long the little pictures play, in ms: the longest of the animations below. */
 const PLAY = 2400
@@ -64,17 +64,9 @@ export function Story(): React.ReactNode {
           <path d="M5 5.6h2.4v2.2H5zM8.8 5.6h2.4v2.2H8.8zM12.6 5.6H15v2.2h-2.4z" className="fill-home" />
         </g>
       </Acted>
-      . AI agents type{' '}
-      <Peek word="all">
-        <a href="https://t3.codes" target="_blank" rel="noopener" className={`w-64 ${CARD}`}>
-          <Image src="/t3-code.webp" alt="The T3 Code website: “The best way to manage your agents.”" width={744} height={450} unoptimized className="w-full" />
-          <span className="flex justify-between bg-white px-2 pb-1 pt-1.5 text-[13px] leading-5 text-home-ink night:bg-home-rule">
-            <b className="font-medium">T3 Code</b> t3.codes ↗
-          </span>
-        </a>
-      </Peek>{' '}
-      of my code now, and review most of it too. I choose what’s worth building and test it by hand. I also help host{' '}
-      <TextLink href="https://openinviteto.ca">small community events</TextLink>.
+      . AI agents type <SiteLink word="all" href="https://t3.codes" name="T3 Code" picture={t3Code} /> of my code now, and review most of it too. I choose
+      what’s worth building and test it by hand. I also help host{' '}
+      <SiteLink word="small community events" href="https://openinviteto.ca" name="Open Invite" picture={openInvite} />.
     </p>
   )
 }

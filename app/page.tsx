@@ -1,12 +1,17 @@
 import type { Metadata, Viewport } from 'next'
 import Image from 'next/image'
+import eccc from '@/content/cards/eccc.webp'
+import github from '@/content/cards/github.webp'
+import linkedin from '@/content/cards/linkedin.webp'
+import resume from '@/content/cards/resume.webp'
+import x from '@/content/cards/x.webp'
 import { LIVE_PROJECTS } from '@/content/projects'
 import { RESUME } from '@/content/resume'
 import { KingStreet } from '@/app/components/home/king-street'
 import { Peek } from '@/app/components/home/peek'
+import { SiteLink } from '@/app/components/home/site-link'
 import { Story } from '@/app/components/home/story'
 import { CARD, EASE, STRONG } from '@/app/components/home/styles'
-import { TextLink } from '@/app/components/home/text-link'
 import { PAGE_COLOR } from '@/app/lib/theme'
 
 export const metadata: Metadata = {
@@ -80,22 +85,29 @@ export default function Home(): React.ReactNode {
             </h1>
             <Story />
             <p>
-              My <TextLink href="/resume">resume</TextLink> can tell you how well we’d match. I’m also on{' '}
-              <TextLink href={profile('LinkedIn')}>LinkedIn</TextLink> and <TextLink href={profile('GitHub')}>GitHub</TextLink>.
+              My <SiteLink word="resume" href="/resume" name="Resume" picture={resume} /> can tell you how well we’d match. I’m also on{' '}
+              <SiteLink word="LinkedIn" href={profile('LinkedIn')} picture={linkedin} />, <SiteLink word="GitHub" href={profile('GitHub')} picture={github} />{' '}
+              and <SiteLink word="X" href="https://x.com/curlycloud__" picture={x} />.
             </p>
           </div>
           <h2 className={`mb-2.5 mt-[30px] ${STRONG}`}>Live now</h2>
           <ul>
             {LIVE_PROJECTS.map((p) => (
-              <li key={p.href} className={`flex flex-wrap justify-between gap-x-4 border-t border-home-rule py-2.5 text-[15px] leading-normal ${EASE}`}>
-                <TextLink href={p.href}>{p.name}</TextLink>
+              <li key={p.href} className={`flex flex-wrap justify-between gap-x-4 border-t border-home-rule py-[11px] text-[15px] leading-normal ${EASE}`}>
+                <SiteLink word={p.name} href={p.href} picture={p.picture} />
                 {p.about && <span>{p.about}</span>}
               </li>
             ))}
           </ul>
           <p className={`mt-8 text-[13px] leading-6 ${EASE}`}>
             The street has Toronto’s weather right now. Data source:{' '}
-            <TextLink href="https://eccc-msc.github.io/open-data/licence/readme_en">Environment and Climate Change Canada</TextLink>.
+            <SiteLink
+              word="Environment and Climate Change Canada"
+              href="https://eccc-msc.github.io/open-data/licence/readme_en"
+              name="Open data licence"
+              picture={eccc}
+            />
+            .
           </p>
         </div>
       </main>
