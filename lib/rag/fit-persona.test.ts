@@ -104,8 +104,8 @@ describe('fit assessment', () => {
 
     it('scores culture from what the team says, and only when it says enough', () => {
       const yes = [say('L2', 'direct', [1])]
-      expect(judge(yes, { place: 5, shipping: 1 }).match).toMatchObject({ overall: 100, culture: null, band: 'strong' })
-      expect(judge(yes, { place: 5, shipping: 1, direction: 1, 'ai-use': 1 }).match).toMatchObject({ culture: 0, overall: 70, band: 'partial' })
+      expect(judge(yes, { pace: 1, shipping: 1 }).match).toMatchObject({ overall: 100, culture: null, band: 'strong' })
+      expect(judge(yes, { pace: 1, shipping: 1, direction: 1, 'ai-use': 1 }).match).toMatchObject({ culture: 0, overall: 70, band: 'partial' })
     })
 
     it('gives no match when the text lists no requirements', () => {
