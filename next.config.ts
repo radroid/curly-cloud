@@ -15,6 +15,9 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // `next dev` would otherwise write an AGENTS.md; this repo's rules for agents are in CLAUDE.md.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   images: { formats: ['image/avif', 'image/webp'] },
   async headers() {
     return [
