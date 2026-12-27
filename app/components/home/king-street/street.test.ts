@@ -32,24 +32,36 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** The street, with a visitor who taps at random every `every` seconds. Returns what the scene did over `minutes`. */
-function watch({ minutes, every, dark, look }: { minutes: number; every: number; dark: boolean; look: Look }) {
+const dt = 1 / 60
+/** The street, and a way to let it run: `each` sees every frame, and ends the run early by returning true. */
+function street({ dark = false, look = 'clear' as Look } = {}) {
   const E: any = new Engine(canvas())
   E.models = models
   E.dark = dark
   E.look = look
   E.setScene(KING_STREET)
-  const { car, coon, flock, M } = E.sc
+  const run = (seconds: number, each: () => unknown = () => {}): boolean => {
+    for (let t = 0; t < seconds; t += dt) {
+      E.t += dt
+      E.sc.step(dt, E.t)
+      E.parts = []
+      E.drops = []
+      if (each()) return true
+    }
+    return false
+  }
+  return { E, run, ...E.sc } as any
+}
+
+/** The street, with a visitor who taps at random every `every` seconds. Returns what the scene did over `minutes`. */
+function watch({ minutes, every, dark, look }: { minutes: number; every: number; dark: boolean; look: Look }) {
+  const { E, run, car, coon, flock, M } = street({ dark, look })
   const seen = { touching: 0, passes: 0, longestStop: 0, eaten: 0, pigeonsOnRaccoon: 0 }
   let stop = 0
   let away = car.off > 0
-  const dt = 1 / 60
-  for (let i = 0; i < minutes * 3600; i++) {
-    E.t += dt
-    E.sc.step(dt, E.t)
-    E.parts = []
-    E.drops = []
-    if (i % Math.round(every / dt) === 0) E.sc.tap(30 + Math.random() * (W - 60), 30 + Math.random() * (H - 60))
+  let i = 0
+  run(minutes * 60, () => {
+    if (i++ % Math.round(every / dt) === 0) E.sc.tap(30 + Math.random() * (W - 60), 30 + Math.random() * (H - 60))
     for (const f of coon.food) if (f.bite > 0 && !f.counted) ((f.counted = true), seen.eaten++)
     // Every point along the raccoon, nose to tail, against every section of the streetcar's body.
     const spine: [number, number][] = coon.sp.p
@@ -62,7 +74,7 @@ function watch({ minutes, every, dark, look }: { minutes: number; every: number;
     seen.longestStop = Math.max(seen.longestStop, stop)
     if (!away && car.off > 0) seen.passes++
     away = car.off > 0
-  }
+  })
   return seen
 }
 
@@ -80,6 +92,141 @@ describe('King Street', () => {
     expect(seen.longestStop).toBeLessThan(40)
     expect(seen.passes).toBeGreaterThan(visit.minutes)
     expect(seen.eaten).toBeGreaterThan(visit.minutes)
+  })
+})
+
+describe('the pigeons', () => {
+  const flying = (b: any) => b.st === 'fly' || b.st === 'in'
+  const tapAtRandom = (sc: any) => sc.E.sc.tap(30 + Math.random() * (W - 60), 30 + Math.random() * (H - 60))
+
+  it('are out of the way of a moving streetcar before its front gets there, and never inside it', () => {
+    const sc = street()
+    const { flock, car, M } = sc
+    const before = new Map<any, number>()
+    let inside = 0
+    let met = 0
+    let closest = Infinity
+    let warned = 0
+    let i = 0
+    sc.run(900, () => {
+      if (++i % 1500 === 0) tapAtRandom(sc)
+      for (const b of flock.b) {
+        // in the picture, or just off it
+        if (b.st === 'gone' || b.x < -40 || b.x > W + 40) continue
+        const onLine = M.map((m: any) => [(b.x - m.x) * m.c + (b.y - m.y) * m.n, Math.abs(-(b.x - m.x) * m.n + (b.y - m.y) * m.c), m.hl])
+        // the roof is 88 up, and the sides are 55 from the middle
+        if (b.z < 88 && onLine.some(([along, off, hl]: number[]) => Math.abs(along) < hl + 14 && off < 55)) inside++
+        if (car.off > 0 || flying(b)) {
+          before.delete(b)
+          continue
+        }
+        const ahead = onLine[0][0] - M[0].hl - 28
+        if ((before.get(b) ?? -1) > 0 && ahead <= 0 && car.v > 20) {
+          met++
+          closest = Math.min(closest, onLine[0][1] - 55)
+        }
+        before.set(b, ahead)
+        if (ahead > 60 && ahead < 200 && onLine[0][1] < 55 && car.v > 100 && (b.dodge || b.heedT > 0)) warned++
+      }
+    })
+    expect(inside).toBe(0)
+    expect(met).toBeGreaterThan(50)
+    expect(closest).toBeGreaterThan(8)
+    expect(warned).toBeGreaterThan(100)
+  })
+
+  it('go up together at the bell, and come back down to the road', () => {
+    const sc = street()
+    const { flock, car, M } = sc
+    const down = () => flock.b.filter((b: any) => b.st === 'walk').length
+    expect(sc.run(400, () => sc.E.t > 12 && car.off <= 0 && M[0].x > 60 && M[0].x < 160 && down() > 5)).toBe(true)
+    sc.E.sc.tap(M[0].x, M[0].y)
+    sc.run(1)
+    expect(flock.b.filter(flying).length).toBeGreaterThan(3)
+    expect(sc.run(25, () => down() > 5)).toBe(true)
+  })
+
+  it('gather while the raccoon eats, and clear the road once it has gone', () => {
+    const sc = street()
+    const { flock, coon, car } = sc
+    let watching = 0
+    let eating = 0
+    let clearing = 0
+    const watches = (b: any): boolean => {
+      const x = coon.g.x - b.x
+      const y = coon.g.y - b.y
+      return b.st === 'walk' && Math.hypot(x, y) < 130 && Math.cos(Math.atan2(y, x) - b.a - b.look) > 0.5
+    }
+    const spots = [
+      [150, 60],
+      [260, 250],
+      [200, 110],
+      [330, 60],
+    ]
+    for (const spot of [...spots, ...spots]) {
+      sc.run(14)
+      // a tap on the streetcar rings its bell, and one on the raccoon startles it: wait until it would throw food
+      expect(sc.run(60, () => car.off > 0 && !coon.near(...spot))).toBe(true)
+      sc.E.sc.tap(...spot)
+      const eaten = sc.run(90, () => {
+        if (coon.st === 'eat') {
+          eating++
+          watching += flock.b.filter(watches).length
+        }
+        return !coon.cur && coon.litter.length > 15
+      })
+      expect(eaten).toBe(true)
+      sc.run(90, () => {
+        clearing += dt
+        return coon.litter.length < 4
+      })
+    }
+    // left alone, crumbs last 70 seconds and more
+    expect(clearing / 8).toBeLessThan(60)
+    // hungry birds drift past a meal anyway, looking elsewhere: without gathering this is about 0.7
+    expect(watching / eating).toBeGreaterThan(0.95)
+  })
+
+  it('keep a body length from the raccoon', () => {
+    const sc = street()
+    const { flock, coon } = sc
+    let closest = Infinity
+    let i = 0
+    sc.run(900, () => {
+      if (++i % 1200 === 0) tapAtRandom(sc)
+      for (const b of flock.b) if (b.st === 'walk') for (const [x, y] of coon.sp.p.slice(0, 18)) closest = Math.min(closest, Math.hypot(b.x - x, b.y - y))
+    })
+    expect(closest).toBeGreaterThan(14)
+  })
+
+  it('spend a visit without taps mostly on foot, with flights long enough to see, and every flight ends', () => {
+    const sc = street()
+    const { flock } = sc
+    const spans: number[] = []
+    let still = 0
+    sc.run(900, () => {
+      if (!flock.b.some(flying)) still += dt
+      for (const b of flock.b) {
+        if (flying(b)) b.span = (b.span ?? 0) + dt
+        else if (b.span) {
+          spans.push(b.span)
+          b.span = 0
+        }
+      }
+    })
+    expect(still / 900).toBeGreaterThan(0.5)
+    expect(spans.length).toBeGreaterThan(30)
+    expect(spans.filter((s) => s > 1.5).length).toBeGreaterThan(spans.length / 2)
+    expect(Math.max(...spans)).toBeLessThan(30)
+  })
+
+  it('go to roost at dusk and come back in the morning', () => {
+    const sc = street()
+    sc.run(10)
+    sc.E.dark = true
+    expect(sc.run(20, () => sc.flock.b.every((b: any) => b.st === 'gone'))).toBe(true)
+    sc.E.dark = false
+    expect(sc.run(40, () => sc.flock.b.every((b: any) => b.st === 'walk'))).toBe(true)
   })
 })
 
