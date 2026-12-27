@@ -80,43 +80,42 @@ describe('fit assessment', () => {
     const ctx = [
       { citation: { n: 1, id: 'r', kind: 'resume', visibility: 'public', title: 'R', topic: null, anchor: null, snippet: null }, text: 'Built MCP servers.', visibility: 'public' },
     ] as Parameters<typeof finalizeFit>[2]
-    const ask = (text: string, status: FitWire['requirements'][number]['status'], evidence: number[] = [], must = true) => ({ text, must, status, evidence, note: '' })
+    const LINES = ['MCP servers', 'Kubernetes', 'Rust'].map((text, i) => ({ id: `L${i + 2}`, text, must: true }))
+    const say = (line: string, status: FitWire['requirements'][number]['status'], evidence: number[] = [], note = '') => ({ line, asks: true, status, evidence, note })
+    const judge = (requirements: FitWire['requirements'], team = {}, context = ctx) => finalizeFit(wire({ requirements }), { roleTitle: 'X', team }, context, LINES)
 
     it('counts a yes or a no with no real source as unknown', () => {
-      const out = finalizeFit(wire({ requirements: [ask('MCP servers', 'direct', [1]), ask('Kubernetes', 'direct', [7]), ask('Rust', 'gap')] }), { roleTitle: 'X' }, ctx)
-      expect(out.requirements.map((r) => [r.status, r.evidence])).toEqual([
-        ['direct', [1]],
-        ['unknown', []],
-        ['unknown', []],
+      const out = judge([say('L2', 'direct', [1]), say('L3', 'direct', [7]), say('L4', 'gap')])
+      expect(out.requirements.map((r) => [r.text, r.status, r.evidence])).toEqual([
+        ['MCP servers', 'direct', [1]],
+        ['Kubernetes', 'unknown', []],
+        ['Rust', 'unknown', []],
       ])
       expect(out.match).toMatchObject({ overall: 33, could: 100, band: 'low' })
     })
 
-    it('drops an echoed "nice to have" from the text', () => {
-      const out = finalizeFit(wire({ requirements: [ask('Fluent French (nice to have)', 'unknown', [], false), ask('Bonus: Go', 'unknown', [], false)] }), { roleTitle: 'X' }, ctx)
-      expect(out.requirements.map((r) => r.text)).toEqual(['Fluent French', 'Go'])
+    it('judges only the lines it was given, once each, in the order of the posting', () => {
+      const out = judge([say('L4', 'direct', [1]), say('L9', 'direct', [1]), { ...say('L3', 'direct', [1]), asks: false }, say('L2', 'partial', [1]), say('L2', 'direct', [1])])
+      expect(out.requirements.map((r) => [r.text, r.status])).toEqual([
+        ['MCP servers', 'partial'],
+        ['Rust', 'direct'],
+      ])
     })
 
     it('scores culture from what the team says, and only when it says enough', () => {
-      const requirements = [ask('MCP servers', 'direct', [1])]
-      const some = finalizeFit(wire({ requirements }), { roleTitle: 'X', team: { place: 5, shipping: 1 } }, ctx)
-      expect(some.match).toMatchObject({ overall: 100, culture: null, band: 'strong' })
-      const clash = finalizeFit(wire({ requirements }), { roleTitle: 'X', team: { place: 5, shipping: 1, direction: 1, 'ai-use': 1 } }, ctx)
-      expect(clash.match).toMatchObject({ culture: 0, overall: 70, band: 'partial' })
+      const yes = [say('L2', 'direct', [1])]
+      expect(judge(yes, { place: 5, shipping: 1 }).match).toMatchObject({ overall: 100, culture: null, band: 'strong' })
+      expect(judge(yes, { place: 5, shipping: 1, direction: 1, 'ai-use': 1 }).match).toMatchObject({ culture: 0, overall: 70, band: 'partial' })
     })
 
     it('gives no match when the text lists no requirements', () => {
-      expect(finalizeFit(wire(), { roleTitle: 'X' }, ctx).match).toBeNull()
+      expect(judge([]).match).toBeNull()
     })
 
     it('withholds a requirement note that copies private text', () => {
       const priv = [{ ...ctx[0], citation: { ...ctx[0].citation, visibility: 'private' as const }, text: FAKE_PRIVATE[0].body, visibility: 'private' as const }]
-      const out = finalizeFit(
-        wire({ requirements: [{ text: 'Debugging', must: true, status: 'partial', evidence: [1], note: FAKE_PRIVATE[0].body.slice(0, 230) }] }),
-        { roleTitle: 'X' },
-        priv,
-      )
-      expect(out.requirements[0]).toMatchObject({ text: 'Debugging', note: WITHHELD })
+      const out = judge([say('L2', 'partial', [1], FAKE_PRIVATE[0].body.slice(0, 230))], {}, priv)
+      expect(out.requirements[0]).toMatchObject({ text: 'MCP servers', note: WITHHELD })
     })
   })
 
@@ -242,6 +241,7 @@ describe('fit assessment', () => {
     const prompt = env.AI.calls.find((c) => 'messages' in c.inputs)!
     for (const s of resumeSources()) expect(JSON.stringify(prompt.inputs.messages)).toContain(JSON.stringify(s.title).slice(1, -1))
     expect(prompt.model).toBe('@cf/openai/gpt-oss-120b')
+    expect(JSON.stringify(prompt.inputs.messages)).toMatch(/L4: - 4\+ years of experience.*Judge these lines: L4, L5, L6, L7, L8\./)
     expect(out.sources.map((s) => s.n)).toEqual(out.technical.evidence)
     expect(env.AI.count('embed')).toBeGreaterThan(0)
     // All queries embedded in one call (after the ingest calls).

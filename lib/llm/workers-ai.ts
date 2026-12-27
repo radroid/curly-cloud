@@ -199,17 +199,23 @@ export function createWorkersAiLlm(opts: { ai: AiRunner; model: string }): Llm {
   async function generateJson<T>(schema: z.ZodType<T>, call: LlmJsonOptions): Promise<LlmJsonResult<T>> {
     const jsonSchema = jsonSchemaFor(schema)
     const messages = chatMessages(call)
+    // Workers AI holds a reply to the schema without showing it to the model. gpt-oss then gets stuck
+    // printing blanks wherever it meant to write something else, so it's told the schema instead.
+    const told = model.includes('gpt-oss')
+    if (told) messages[0].content += `\n\nReply with one JSON object and nothing else, matching this JSON schema:\n${JSON.stringify(jsonSchema)}`
     let usage: LlmUsage = { tokensIn: 0, tokensOut: 0 }
     let lastRaw: unknown
     let lastIssue = 'no JSON found'
-    // One attempt plus one repair retry that shows the model what failed.
+    const maxTokens = call.maxTokens ?? 2048
+    // One attempt plus one retry, which shows the model what failed unless the answer just ran on.
     for (let attempt = 0; attempt < 2; attempt++) {
       const running = ai.run(model, {
         messages,
-        response_format: { type: 'json_schema', json_schema: jsonSchema },
-        max_tokens: call.maxTokens ?? 2048,
-        temperature: 0.2,
-        ...(model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}),
+        ...(told ? { reasoning_effort: 'low' } : { response_format: { type: 'json_schema', json_schema: jsonSchema } }),
+        max_tokens: maxTokens,
+        // As repeatable as the service allows: the same input should get the same judgement.
+        temperature: 0,
+        seed: attempt + 1,
       })
       const result = (await (call.signal ? Promise.race([running, aborted(call.signal)]) : running)) as { response?: unknown; choices?: { message?: { content?: unknown } }[]; usage?: unknown }
       // Older models answer in `response`, gpt-oss in the OpenAI shape.
@@ -222,6 +228,10 @@ export function createWorkersAiLlm(opts: { ai: AiRunner; model: string }): Llm {
         const parsed = schema.safeParse(candidate)
         if (parsed.success) return { data: parsed.data, usage, model }
         lastIssue = describeIssues(parsed.error)
+      }
+      if (u.tokensOut >= maxTokens) {
+        lastIssue = 'the answer was cut off'
+        continue
       }
       const shown = typeof raw === 'string' ? raw : JSON.stringify(raw ?? null)
       messages.push(

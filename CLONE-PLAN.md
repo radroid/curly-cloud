@@ -110,12 +110,14 @@ Prompt `evaluate_candidate`. Server `instructions` explain that answers come fro
 are AI-generated, and cite sources.
 
 ### 4.5 The match score
-The model gets the whole public resume plus the closest notes and answers, so "unknown" means the resume
-doesn't say, not that search missed it. It only judges each requirement (`direct`, `partial`, `unknown`,
-`gap`) and names its sources; a yes with no real source is counted as `unknown`. `lib/match/score.ts`
-turns that into a percentage, the same way for the website, the terminal and `assess_fit`. Culture is
-distance from `RAJ_WAYS` (`content/match.ts`), and is left out below four axes. Unknowns count as zero now
-and are shown as what the score could become.
+`readLines` (`lib/match/posting.ts`) picks the lines of a posting that ask for something, and which are
+optional: when the model picked them, one posting scored anywhere from 57% to 75%. The model gets the whole
+public resume plus the closest notes and answers, so "unknown" means the resume doesn't say, not that search
+missed it. It only judges each line (`direct`, `partial`, `unknown`, `gap`) and names its sources; a yes with
+no real source is counted as `unknown`. `lib/match/score.ts` turns that into a percentage, the same way for
+the website, the terminal and `assess_fit`. Culture is distance from `RAJ_WAYS` (`content/match.ts`), and is
+left out below four axes. Unknowns count as zero now and are shown as what the score could become. A repeat
+check can still move by about 10 points when a line is borderline.
 
 ## 5. Module ownership (parallel build)
 

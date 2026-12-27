@@ -30,6 +30,63 @@ export function requirementLines(posting: string, max = 6): string[] {
   return lines.filter((l) => picked.has(l))
 }
 
+const BULLET = /^([\-*•·▪–—>]+|\d{1,2}[.)])\s+/
+const OPTIONAL = /\b(nice[- ]to[- ]haves?|bonus|preferred|optional|desirable|a plus|pluses)\b/i
+const OPTIONAL_LABEL = /^(bonus|nice to have|preferred|optional)\s*:\s*|\s*\((bonus|nice to have|preferred|optional)\)$/gi
+const PERKS = /^(benefits?|perks?|compensation|salary|pay|what we offer|we offer|about (us|the company)|how to apply|equal opportunity)\b/i
+/** Headings a posting often has, for text whose bullets were lost when it was copied. */
+const HEADING =
+  /^(what (you|we)\b.*|who you\b.*|about (us|you|the|our)\b.*|you (will|have|bring|are)|((minimum|basic|required|preferred|key|core|additional|desired|technical) )?(requirements?|responsibilities|qualifications|skills|experience)|must[- ]haves?|nice[- ]to[- ]haves?|bonus( points)?|pluses|the role|your (role|impact)|benefits?( (and|&) perks)?|perks?( (and|&) benefits)?|compensation|salary|how to apply)$/i
+
+export interface JobLine {
+  /** "L4": how a model names the line. */
+  id: string
+  /** What it says, without its bullet or a "Bonus:" label. */
+  text: string
+  /** False when the line or its heading calls it optional. */
+  must: boolean
+}
+
+/**
+ * The posting line by line: all of it numbered, for a model to read, and the lines worth judging.
+ * Picking those here, not in the model, is what keeps the match about the same from one check to the next.
+ */
+export function readLines(posting: string, max = 16): { numbered: string; asks: JobLine[] } {
+  const lines = posting
+    .split('\n')
+    // A long line is a paragraph, so take it a sentence at a time.
+    .flatMap((l) => (l.length > 160 ? l.split(/(?<=[.;])\s+(?=[A-Z])/) : [l]))
+    .map((l) => l.trim())
+    .filter(Boolean)
+  let optional = false
+  let perks = false
+  let sections = false
+  const found: (JobLine & { rank: number; intro: boolean })[] = []
+  lines.forEach((line, i) => {
+    const bullet = BULLET.test(line)
+    const heading = !bullet && line.length <= 60 && !/[.!?]$/.test(line) && (line.endsWith(':') || HEADING.test(line) || BULLET.test(lines[i + 1] ?? ''))
+    if (heading && i > 0) {
+      sections = true
+      optional = OPTIONAL.test(line)
+      perks = PERKS.test(line)
+    }
+    const text = line.replace(BULLET, '').replace(OPTIONAL_LABEL, '').trim()
+    const title = i === 0 && !bullet && guessTitle(line) !== ''
+    if (heading || title || perks || !text || (!bullet && text.length < 3)) return
+    const must = !optional && !OPTIONAL.test(line)
+    const intro = !sections && !bullet
+    found.push({ id: `L${i + 1}`, text, must, intro, rank: (FLUFF.test(text) ? 4 : 0) + (REQUIREMENT_HINT.test(text) || bullet ? 0 : 2) + (must ? 0 : 1) })
+  })
+  // An opening paragraph only repeats what a posting with sections goes on to list.
+  const listed = found.filter((l) => !l.intro)
+  const pool = listed.length >= 3 ? listed : found
+  const keep = new Set([...pool].sort((a, b) => a.rank - b.rank).slice(0, max))
+  return {
+    numbered: lines.map((l, i) => `L${i + 1}: ${l}`).join('\n'),
+    asks: pool.filter((l) => keep.has(l)).map(({ id, text, must }) => ({ id, text, must })),
+  }
+}
+
 /** Whether any line asks for something. False negatives are likely outside English, so only warn on it. */
 export function looksLikePosting(text: string): boolean {
   return contentLines(text).some((l) => REQUIREMENT_HINT.test(l))
