@@ -8,7 +8,7 @@ import { isLook, pickLook, still, type Look } from '@/lib/street'
 import type { KingStreetStage } from './king-street/mount'
 
 // Bump the version when the file changes: a returning visitor's browser may hold the old one.
-const MODELS = '/models/king-street.json?v=1'
+const MODELS = '/models/king-street.json?v=2'
 
 const HINT = 'Tap the road to toss some street food. Tap the streetcar to clear the way.'
 const NOT_LOADED = 'The scene didn’t load. Reload the page to try again.'

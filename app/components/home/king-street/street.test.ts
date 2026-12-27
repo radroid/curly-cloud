@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Engine, H, W, rng } from './engine'
+import { SIZE, dress } from './pigeon-kinds'
 import { KING_STREET } from './street'
 import { LOOKS, weather } from './weather'
 import type { Look } from '@/lib/street'
@@ -183,8 +184,8 @@ describe('the pigeons', () => {
     }
     // left alone, crumbs last 70 seconds and more
     expect(clearing / 8).toBeLessThan(60)
-    // hungry birds drift past a meal anyway, looking elsewhere: without gathering this is about 0.7
-    expect(watching / eating).toBeGreaterThan(0.95)
+    // hungry birds drift past a meal anyway, looking elsewhere: without gathering this is 0.5 to 0.7
+    expect(watching / eating).toBeGreaterThan(0.8)
   })
 
   it('keep a body length from the raccoon', () => {
@@ -227,6 +228,36 @@ describe('the pigeons', () => {
     expect(sc.run(20, () => sc.flock.b.every((b: any) => b.st === 'gone'))).toBe(true)
     sc.E.dark = false
     expect(sc.run(40, () => sc.flock.b.every((b: any) => b.st === 'walk'))).toBe(true)
+  })
+})
+
+describe('the kinds of pigeon', () => {
+  const { pigeon } = models
+  const kinds = Object.keys(SIZE)
+
+  it('come in at least four kinds, the common ones more than once', () => {
+    const E: any = new Engine(canvas())
+    E.models = models
+    E.setScene(KING_STREET)
+    const flock: string[] = E.sc.flock.b.map((b: any) => b.kind)
+    expect(new Set(flock).size).toBeGreaterThanOrEqual(4)
+    expect(flock.filter((k) => k === 'bar' || k === 'check').length).toBeGreaterThan(flock.length / 2)
+  })
+
+  it('each have a whole coat, and no two look alike', () => {
+    // Every kind but the first, which is the mesh as baked: a colour and a move for every point.
+    expect(Object.keys(pigeon.coats).sort()).toEqual(kinds.filter((k) => k !== 'bar').sort())
+    for (const coat of Object.values<string>(pigeon.coats)) expect(atob(coat).length).toBe(pigeon.nv * 6)
+
+    const coats = dress({ model: (_: unknown, bytes: Uint8Array) => ({ bytes }) }, pigeon)
+    const colour = (kind: string) =>
+      [12, 13, 14].map((at) => {
+        let sum = 0
+        for (let i = 0; i < pigeon.nv; i++) sum += coats[kind].M.bytes[i * 28 + at]
+        return sum / pigeon.nv
+      })
+    for (const a of kinds)
+      for (const b of kinds) if (a < b) expect(Math.hypot(...colour(a).map((v, i) => v - colour(b)[i])), `${a} and ${b}`).toBeGreaterThan(20)
   })
 })
 

@@ -361,6 +361,14 @@ void main(){vec2 p=wp(v_uv);vec3 w=vec3(p+u_shift,u_pz);float s=0.;if(u_lb.w>0.)
 const FS_COPY = `#version 300 es
 precision highp float;in vec2 v_uv;out vec4 o;uniform sampler2D u_s;void main(){o=vec4(texture(u_s,v_uv).rgb,1);}`
 
+/** Base64 to bytes. */
+export function unpack(b64) {
+  const s = atob(b64),
+    a = new Uint8Array(s.length)
+  for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i)
+  return a
+}
+
 export class Stage3 {
   /** size: shadow-map resolution. */
   constructor(E, { size = 1024 } = {}) {
@@ -390,13 +398,10 @@ export class Stage3 {
     this.eye = [240, 160 + 0.45 * 1200, 1200]
     this.none = null
   }
-  /** Upload a baked model from public/models/king-street.json, or anything with the same shape. */
-  model(d) {
+  /** Upload a baked model from public/models/king-street.json, or anything with the same shape. `a` is its data, unpacked. */
+  model(d, a = unpack(d.b64)) {
     const gl = this.gl,
-      s = atob(d.b64),
-      a = new Uint8Array(s.length)
-    for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i)
-    const v = gl.createVertexArray(),
+      v = gl.createVertexArray(),
       vb = gl.createBuffer(),
       ib = gl.createBuffer()
     gl.bindVertexArray(v)
