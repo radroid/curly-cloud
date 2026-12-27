@@ -131,21 +131,6 @@ export const CONFLICT: Question[] = [
     why: 'How he recovers relationships after conflict and whether he takes the first step.',
   },
   {
-    id: 'conflict-010',
-    topic: 'conflict',
-    type: 'open',
-    depth: 3,
-    prompt:
-      'At Create Club you costed an IMAP MCP server for a client and recommended stopping at the prototype, which may also have meant less paid work for your own studio. How did you frame that recommendation to the client?',
-    hint: 'What you showed them, the numbers you used, and the words you chose.',
-    followUps: [
-      'Did the conflict of interest cross your mind, and did you name it out loud?',
-      'How did the client react, and did it change the relationship?',
-      'Would you make the same call if the studio had badly needed the revenue that month?',
-    ],
-    why: "Whether he puts the client's interest ahead of his own revenue, and how he says no to a paying customer.",
-  },
-  {
     id: 'conflict-011',
     topic: 'conflict',
     type: 'story',
@@ -172,5 +157,19 @@ export const CONFLICT: Question[] = [
       'What would you agree on in writing with a co-founder before starting next time?',
     ],
     why: 'How he handles conflict between equals, where nobody has the authority to settle it.',
+  },
+  {
+    id: 'conflict-013',
+    topic: 'conflict',
+    type: 'open',
+    depth: 3,
+    prompt: "How do you tell someone who is paying you that the thing they asked for isn't worth building?",
+    hint: 'A real case if you have one: what you showed them, and the words you chose.',
+    followUps: [
+      'When did you last hold back from saying it, and why?',
+      'What do you offer them instead?',
+      'Would you make the same call if you badly needed the money that month?',
+    ],
+    why: 'How he says no to a paying customer when it costs him work.',
   },
 ]
