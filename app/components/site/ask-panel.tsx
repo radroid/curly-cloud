@@ -478,7 +478,7 @@ function PanelHeader({ state, onReset, onClose }: { state: CloneState; onReset?:
           onKeyDown={(e) => e.key === 'Escape' && setStatusOpen(false)}
           className="relative block cursor-help rounded-full"
         >
-          <Image data-nod src="/raj-avatar.webp" alt="" width={38} height={38} className="relative size-[38px] rounded-full ring-1 ring-white" />
+          <Image data-nod src="/mark.svg" alt="" width={38} height={38} className="relative size-[38px] rounded-full ring-1 ring-white" />
         </button>
         <span aria-hidden className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-forest" />
         <CloneStatus open={statusOpen} />
