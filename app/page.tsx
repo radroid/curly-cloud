@@ -1,8 +1,12 @@
 import type { Metadata, Viewport } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { LIVE_PROJECTS } from '@/content/projects'
 import { RESUME } from '@/content/resume'
 import { KingStreet } from '@/app/components/home/king-street'
+import { Peek } from '@/app/components/home/peek'
+import { Story } from '@/app/components/home/story'
+import { EASE, PRESS, STRONG } from '@/app/components/home/styles'
 import { PAGE_COLOR } from '@/app/lib/theme'
 
 export const metadata: Metadata = {
@@ -32,12 +36,6 @@ const personJsonLd = {
   knowsAbout: ['Model Context Protocol', 'Retrieval-augmented generation', 'LLM evaluation', 'AI agents', 'TypeScript', 'Python'],
 }
 
-// Day turns to night over two seconds, in step with the scene. Set wherever a colour is, since it doesn't reach children.
-const EASE = 'transition-colors duration-[2s]'
-const STRONG = `font-medium text-home-ink ${EASE}`
-// The padding makes a 44 px target without moving the line.
-const LINK = `-my-2.5 inline-block py-2.5 text-home-ink underline decoration-dotted underline-offset-4 ${EASE}`
-
 function profile(label: string): string {
   const link = RESUME.links.find((l) => l.label === label)
   if (!link) throw new Error(`content/resume.ts has no ${label} link`)
@@ -47,17 +45,20 @@ function profile(label: string): string {
 function TextLink({ href, children }: { href: string; children: React.ReactNode }): React.ReactNode {
   if (href.startsWith('/')) {
     return (
-      <Link href={href} className={LINK}>
+      <Link href={href} className={PRESS}>
         {children}
       </Link>
     )
   }
   return (
-    <a href={href} target="_blank" rel="noopener" className={LINK}>
+    <a href={href} target="_blank" rel="noopener" className={PRESS}>
       {children}
     </a>
   )
 }
+
+// What sits on the page's paper while a word is held up: a small print.
+const CARD = 'block overflow-hidden rounded-2xl border-4 border-white shadow-[0_10px_30px_rgb(0_0_0/0.28)] night:border-home-rule'
 
 /** The front door: a raccoon on King Street, who Raj is, and what's live. The resume is at /resume. */
 export default function Home(): React.ReactNode {
@@ -69,12 +70,36 @@ export default function Home(): React.ReactNode {
           <div className="space-y-[18px]">
             <p>Hey,</p>
             <h1 className="text-base font-normal">
-              I’m <b className={STRONG}>Raj</b>, an <b className={STRONG}>AI engineer</b> based in <b className={STRONG}>Toronto</b>.
+              I’m{' '}
+              <Peek word="Raj">
+                <Image
+                  src="/raj-avatar.webp"
+                  alt="Raj, drawn: curly black hair, a beard and a big smile"
+                  width={136}
+                  height={136}
+                  className={`w-34 max-w-none ${CARD}`}
+                />
+              </Peek>
+              , an <b className={STRONG}>AI engineer</b> in{' '}
+              <Peek word="Toronto" side="right">
+                {(['day', 'night'] as const).map((time) => (
+                  <Image
+                    key={time}
+                    src={`/scene/toronto-${time}.svg`}
+                    alt="The Toronto skyline from the islands, with the CN Tower"
+                    width={176}
+                    height={128}
+                    unoptimized
+                    className={`w-46 max-w-none ${CARD} ${time === 'day' ? 'night:hidden' : 'hidden night:block'}`}
+                  />
+                ))}
+              </Peek>
+              . I build AI features that make it past the demo.
             </h1>
-            <p>{RESUME.pitch}</p>
+            <Story />
             <p>
-              My <TextLink href="/resume">resume</TextLink> shows how well we’d match. Find me on <TextLink href={profile('LinkedIn')}>LinkedIn</TextLink> or{' '}
-              <TextLink href={profile('GitHub')}>GitHub</TextLink>.
+              There’s more in my <TextLink href="/resume">resume</TextLink>, which can also tell you how well we’d match. Or find me on{' '}
+              <TextLink href={profile('LinkedIn')}>LinkedIn</TextLink> and <TextLink href={profile('GitHub')}>GitHub</TextLink>.
             </p>
           </div>
           <h2 className={`mb-2.5 mt-[30px] ${STRONG}`}>Live now</h2>
