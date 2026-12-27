@@ -10,7 +10,7 @@ import { cvs, flatHeight, rnd } from './paint'
  */
 export const LOOKS = {
   clear: {},
-  fall: { leaves: 44, day: { sun: [1.08, 0.88, 0.6], amb: [0.94, 0.9, 0.9], ex: 1 } },
+  fall: { leaves: 62, day: { sun: [1.08, 0.88, 0.6], amb: [0.94, 0.9, 0.9], ex: 1 } },
   rain: {
     wet: 1,
     fur: 0.55,
@@ -220,12 +220,12 @@ export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoo
     vy: 0,
     a: rnd(0, TAU),
     spin: 0,
-    s: rnd(7, 11.5),
+    s: rnd(10, 16.5),
     squash: rnd(0.72, 1),
     k: Math.floor(rnd(0, 4)),
     p: rnd(0, TAU),
   })
-  const leaves = Array.from({ length: look.leaves || 0 }, (_, i) => newLeaf(i < 4 ? rnd(20, 260) : 0))
+  const leaves = Array.from({ length: look.leaves || 0 }, (_, i) => newLeaf(i < 6 ? rnd(20, 260) : 0))
   /** The light on something in the open at (x, y). */
   const lit = (x, y) => {
     const s = 0.6 * lamp(x, y),

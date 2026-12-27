@@ -982,7 +982,7 @@ export const KING_STREET = {
         const s = ly < 0 ? -1 : 1,
           f = car.v * (near > 0 ? 1 - near / 34 : 1),
           d = m.rev ? -1 : 1,
-          [ax, ay] = [f * 0.8 * d + rnd(-40, 40), s * f * 2.4]
+          [ax, ay] = [f * 0.3 * d + rnd(-60, 60), s * f * (near > 0 ? 0.7 : 1.5)]
         return [ax * m.c - ay * m.n, ax * m.n + ay * m.c]
       }
       return null
