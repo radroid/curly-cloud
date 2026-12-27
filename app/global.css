@@ -237,18 +237,11 @@ body {
 }
 
 /* ── Day and night on the homepage ───────────────────────────────────────────
-   The device's setting decides; a pick on the switch sets data-theme (app/lib/theme.ts). The colours
-   are light-dark() tokens, so everything follows color-scheme. Scoped, because a pick stays on <html>
-   when a link leads to a page that has only one look. */
+   The device's light or dark setting decides. The colours are light-dark() tokens, so they follow
+   color-scheme. */
 
 html:has(.home-root) {
   color-scheme: light dark;
-}
-html[data-theme='light']:has(.home-root) {
-  color-scheme: light;
-}
-html[data-theme='dark']:has(.home-root) {
-  color-scheme: dark;
 }
 html:has(.home-root) body {
   background: var(--color-home);
@@ -256,16 +249,7 @@ html:has(.home-root) body {
 }
 
 /* `night:` applies when the homepage shows its night look. */
-@custom-variant night {
-  &:where([data-theme='dark'] *) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme='light']) *) {
-      @slot;
-    }
-  }
-}
+@custom-variant night (@media (prefers-color-scheme: dark));
 
 /* ── Mac OS System 1 (1984) — scoped to /mac ─────────────────────────────── */
 

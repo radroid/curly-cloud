@@ -25,8 +25,8 @@ const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], var
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // The head script sets data-motion and data-theme on <html> before first paint (app/lib/motion.ts),
-    // so React must not treat those attributes as a hydration mismatch.
+    // The head script sets data-motion on <html> before first paint (app/lib/motion.ts),
+    // so React must not treat it as a hydration mismatch.
     <html lang="en" className={`${plexSans.variable} ${plexMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />

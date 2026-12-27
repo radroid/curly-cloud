@@ -12,17 +12,16 @@ import { Peek } from '@/app/components/home/peek'
 import { SiteLink } from '@/app/components/home/site-link'
 import { Story } from '@/app/components/home/story'
 import { CARD, EASE, STRONG } from '@/app/components/home/styles'
-import { PAGE_COLOR } from '@/app/lib/theme'
 
 export const metadata: Metadata = {
   alternates: { canonical: '/', types: { 'text/plain': '/llms.txt' } },
 }
 
-// A pick on the Day/Night switch updates these (king-street.tsx).
+// --color-home in app/global.css, for the browser's own bars.
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: PAGE_COLOR.light },
-    { media: '(prefers-color-scheme: dark)', color: PAGE_COLOR.dark },
+    { media: '(prefers-color-scheme: light)', color: '#fafaf8' },
+    { media: '(prefers-color-scheme: dark)', color: '#171918' },
   ],
   colorScheme: 'light dark',
 }
