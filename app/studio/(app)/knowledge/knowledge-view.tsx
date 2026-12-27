@@ -414,7 +414,7 @@ function SourceDetail({ id, onChanged, onDeleted }: { id: string; onChanged: () 
         </Meta>
         {record.anchor ? (
           <Meta label="On the site">
-            <a href={`/#${record.anchor}`} target="_blank" rel="noreferrer" className="font-mono text-[12px] text-forest hover:underline">
+            <a href={`/resume#${record.anchor}`} target="_blank" rel="noreferrer" className="font-mono text-[12px] text-forest hover:underline">
               #{record.anchor} ↗
             </a>
           </Meta>

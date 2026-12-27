@@ -9,6 +9,11 @@
 > `main`, and so production, in one PR once Raj gives the go-ahead. The content was first aligned with Raj's
 > final PDF CV in PR #10, which is merged, deployed and re-seeded into the production clone.
 
+> **The resume moved to `/resume` (2026-12-27).** `/` is now a front door with a live scene of King Street
+> (`app/components/home/`), and `/resume` opens on the job match. The hero (C2), boot screen (C0), marquee and
+> fit check (C12) below are gone; the sections, citations, motion tiers and chrome are as described. The
+> portrait's renderer (`app/components/site/cloud/`), models and tools are still here but nothing shows them.
+
 > **3D portrait update (2026-09-28):** The active hero now samples a fitted 3D mesh with facial
 > landmark depth, a complete rear surface and curl geometry. The same surface is exported as a
 > textured GLB for the future colored agent. See [asset/rebuild notes](docs/avatar/README.md).

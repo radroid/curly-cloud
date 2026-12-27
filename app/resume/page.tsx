@@ -16,16 +16,13 @@ import { SkillLens } from '@/app/components/site/skills'
 import { Timeline } from '@/app/components/site/timeline'
 import { TopBar } from '@/app/components/site/top-bar'
 import { Roles, Study } from '@/app/components/site/work'
-import { RESUME_SECTIONS } from '@/app/lib/nav-sections'
 
 const anton = Anton({ subsets: ['latin'], weight: '400', variable: '--font-anton', display: 'swap' })
 
-// Not linked or indexed until it replaces `/` as the resume (the new homepage and this switch together).
 export const metadata: Metadata = {
-  title: 'How well do we match?',
+  title: 'Resume: how well do we match?',
   description: 'Paste a job description, or pick a role, and see how well Raj Dholakia matches it, with the evidence and what’s missing.',
   alternates: { canonical: '/resume' },
-  robots: { index: false },
   icons: { icon: '/mark.svg' },
 }
 
@@ -39,7 +36,7 @@ export default function ResumePage() {
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">
           Skip to content
         </a>
-        <TopBar sections={RESUME_SECTIONS} />
+        <TopBar />
         <main id="main" className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
           <div className="min-w-0 lg:col-span-2">
             <Match />
@@ -66,7 +63,7 @@ export default function ResumePage() {
           </div>
         </main>
         <FooterBar />
-        <Dock sections={RESUME_SECTIONS} />
+        <Dock />
       </div>
     </SiteProvider>
   )

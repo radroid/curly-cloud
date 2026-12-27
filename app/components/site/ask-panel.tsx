@@ -8,7 +8,6 @@ import { RESUME } from '@/content/resume'
 import { topicLabel } from '@/content/topics'
 import { motionOff } from '@/app/lib/motion'
 import { useMediaQuery } from '@/app/lib/use-media-query'
-import { useRenderStatus } from '@/app/lib/use-render-status'
 import { AnswerText } from './answer-text'
 import { SOURCE_COUNT } from './cloud/stars'
 import { RESUME_LINE_COUNT } from './resume-helpers'
@@ -214,7 +213,7 @@ function useCloneState(messages: Message[]): CloneState {
 
 // ── Panel ────────────────────────────────────────────────────────────────────
 
-/** Starter questions. Also cycled in the hero prompt; lib/rag/injection.test.ts reads them from this file. */
+/** Starter questions. lib/rag/injection.test.ts reads them from this file. */
 export const STARTERS = [
   'What are you building at Eddy right now?',
   'How do you know a RAG system is actually good?',
@@ -236,7 +235,7 @@ export function AskPanel() {
   const isDesktop = useMediaQuery('(min-width: 1024px)', true)
   const sheet = !isDesktop
 
-  // Requests from the rest of the page ("Ask about this", hero buttons).
+  // Requests from the rest of the page ("Ask about this", "Ask the clone first").
   const handled = useRef(0)
   useEffect(() => {
     const r = site.request
@@ -432,7 +431,6 @@ export function AskPanel() {
 
 /** The clone's status, behind the avatar: hover it, tab to it, or tap it. */
 function CloneStatus({ open }: { open: boolean }) {
-  const render = useRenderStatus()
   return (
     <div
       id="clone-status"
@@ -444,7 +442,6 @@ function CloneStatus({ open }: { open: boolean }) {
         ['lines', `${RESUME_LINE_COUNT} citable`],
         ['retrieval', 'bm25 + bge-m3, fused, reranked'],
         ['guard', 'checks answers as they stream'],
-        ['render', render],
       ].map(([k, v]) => (
         <div key={k} className="grid grid-cols-[80px_1fr]">
           <span>{k}</span>

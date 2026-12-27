@@ -2,13 +2,13 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { NAV_SECTIONS, type NavSection } from '@/app/lib/nav-sections'
+import { NAV_SECTIONS } from '@/app/lib/nav-sections'
 import { useActiveSection } from '@/app/lib/use-active-section'
 
-type Mode = 'website' | 'terminal'
+type Mode = 'resume' | 'terminal'
 type Tone = 'light' | 'dark'
 
-/** Website | Terminal switch. Shared by the resume site and terminal mode. */
+/** Resume | Terminal switch: the same resume, as a page or as a shell. */
 export function ModeSwitch({ active, tone = 'light' }: { active: Mode; tone?: Tone }) {
   const dark = tone === 'dark'
   const item = (mode: Mode, href: string, label: React.ReactNode) => {
@@ -41,7 +41,7 @@ export function ModeSwitch({ active, tone = 'light' }: { active: Mode; tone?: To
         dark ? 'border-term-dim/40 bg-transparent' : 'border-rule bg-white',
       ].join(' ')}
     >
-      {item('website', '/', 'Website')}
+      {item('resume', '/resume', 'Resume')}
       {item(
         'terminal',
         '/terminal',
@@ -76,7 +76,7 @@ function useOverStage(): boolean {
  * C1. Fixed over the hero: dark and translucent on the stage, paper once the hero has scrolled
  * under it. Only colours change, so nothing below it moves.
  */
-export function TopBar({ sections = NAV_SECTIONS }: { sections?: NavSection[] }) {
+export function TopBar() {
   const stage = useOverStage()
   const current = useActiveSection()
   return (
@@ -87,11 +87,11 @@ export function TopBar({ sections = NAV_SECTIONS }: { sections?: NavSection[] })
         stage ? 'border-transparent bg-night-deep/55 text-term-text' : 'border-rule bg-paper/92 text-ink',
       ].join(' ')}
     >
-      <a href="#home" className="type-display whitespace-nowrap text-[21px]">
+      <Link href="/" className="type-display inline-flex h-11 items-center whitespace-nowrap text-[21px]">
         Raj Dholakia
-      </a>
+      </Link>
       <nav aria-label="Sections" className="ml-auto hidden gap-1 lg:flex">
-        {sections.map((s, i) => {
+        {NAV_SECTIONS.map((s, i) => {
           const on = s.id === current
           return (
             <a
@@ -117,7 +117,7 @@ export function TopBar({ sections = NAV_SECTIONS }: { sections?: NavSection[] })
         mac ’84
       </Link>
       <div className="max-lg:ml-auto">
-        <ModeSwitch active="website" tone={stage ? 'dark' : 'light'} />
+        <ModeSwitch active="resume" tone={stage ? 'dark' : 'light'} />
       </div>
     </header>
   )

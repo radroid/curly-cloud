@@ -9,7 +9,7 @@ voice with citations (RAG), a terminal mode, an MCP server for visiting agents, 
 offline interview stack Raj uses to feed the clone. The 1984 Mac desktop lives on at `/mac`.
 
 **Read `CLONE-PLAN.md` first.** It holds the architecture, privacy model, contracts and module ownership.
-`REDESIGN-PLAN.md` records the design of `/` (the curly-cloud hero, motion tiers, how citations open lines).
+`REDESIGN-PLAN.md` records the design of the resume (motion tiers, how citations open lines), which lived at `/` before `/resume`.
 
 ## Commands
 
@@ -41,8 +41,9 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 
 ## Layout
 
-- `app/` — routes. `page.tsx` is the resume site, `terminal/`, `studio/`, `mac/`, `api/` (chat, fit, mcp, admin, auth).
-- `app/components/site/` — one file per section of `/` (`hero.tsx` + `cloud/`, `profile`, `numbers`, `work`, `builds`, …), plus `site-context.tsx` (citations, skill filter, the Ask panel) and the chrome (`top-bar`, `dock`, `boot`, `footer-bar`). `match/` is the "How well do we match?" flow that opens `/resume`; the score itself is `lib/match/score.ts`.
+- `app/` — routes. `page.tsx` is the front door (the raccoon scene, who Raj is, what's live), `resume/` the interactive resume, `terminal/`, `studio/`, `mac/`, `api/` (chat, fit, mcp, admin, auth).
+- `app/components/home/` — the front door's scene. `king-street.tsx` is the component; `king-street/` is the WebGL engine and everything that moves, in plain JavaScript with no libraries. `scripts/king-street/` makes its models and still pictures.
+- `app/components/site/` — one file per section of `/resume` (`profile`, `numbers`, `work`, `builds`, …), plus `site-context.tsx` (citations, skill filter, the Ask panel) and the chrome (`top-bar`, `dock`, `footer-bar`). `match/` is the "How well do we match?" flow that opens `/resume`; the score itself is `lib/match/score.ts`.
 - `lib/` — server and shared modules: `rag/`, `llm/`, `mcp/`, `auth/`, `security/`, `db/`, `shell/`, `client/`.
 - `content/` — public data: `resume.ts` (single source for site, terminal, MCP, public corpus), `work-notes.json` (public notes the clone and MCP can quote), `topics.ts`, `questions/`.
 - `interview/raj-interview.html` — standalone interview stack. Answers export to `private/` (gitignored).
@@ -80,11 +81,14 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 - **`content/work-notes.json` is public**, unlike notes added in the studio: anyone can read it here, and the clone quotes it. Add only what Raj has cleared for publishing. `clone:seed` replaces these notes, so a studio edit to one is lost, and one removed from the file is deleted.
 - **Rerank is a vote, not a verdict.** `bge-reranker-base` scores long chunks near zero; it's fused into RRF with BM25 and dense. Keep it that way unless evals say otherwise.
 - **Mac theme is scoped** to `.mac-root` (set by `app/mac/layout.tsx`). Don't style `body` for it.
-- **Motion has tiers.** `BOOT_SCRIPT` (`app/lib/motion.ts`, inlined in `<head>`) sets `html[data-motion]` (`high`, `medium`, `saver`) and `data-boot` before first paint. For "no motion" styles use the `still:` variant (Saver, or reduced motion unless the visitor picked a tier), and `motionOff()` in scripts. Don't check `prefers-reduced-motion` on its own.
+- **Motion has tiers.** `BOOT_SCRIPT` (`app/lib/motion.ts`, inlined in `<head>`) sets `html[data-motion]` (`high`, `medium`, `saver`) before first paint. For "no motion" styles use the `still:` variant (Saver, or reduced motion unless the visitor picked a tier), and `motionOff()` in scripts. Don't check `prefers-reduced-motion` on its own.
 - **Every resume line renders exactly once**, under its `resumeAnchor` id (`anchors.test.ts`). Jump to one with `focusAnchor` (`site-context.tsx`): it opens ancestor `<details>` and `data-opens` targets, scrolls, then sets `data-flash`. Anything collapsible that can hide a line must be a `<details>` or declare `data-opens`.
-- **Every number on `/` comes from `content/resume.ts`.** The stats, numbers, work, builds and community tests fail if a figure on screen isn't in the resume. Change the resume (with Raj's approval), not the component.
+- **Every number on `/resume` comes from `content/resume.ts`.** The stats, numbers, work, builds and community tests fail if a figure on screen isn't in the resume. Change the resume (with Raj's approval), not the component.
 - **Print.** `beforeprint` opens every `<details>`. Browsers drop background colours, so a dark block needs `print:bg-transparent print:text-ink` (or `print-color-adjust: exact` for a chart).
 - **`RAJ_WAYS` and the typical roles in `content/match.ts` are Raj's own answers.** Only he changes them, and the repo is public, so nothing private goes there.
-- **Anton is loaded in `app/page.tsx` and `app/resume/page.tsx` only** (on the wrapper `div`), so `/terminal` and `/mac` don't download it. `type-display` works only inside that wrapper; elsewhere `--font-anton` is unset and the text inherits the body font.
-- **Keep heavy client code behind `import()`.** The hero's WebGL renderer (`cloud/renderer.ts`) loads in an effect and links its shaders with `KHR_parallel_shader_compile`, yielding between steps; a synchronous link cost a 500 ms long task.
+- **Anton is loaded per page** (`app/resume/page.tsx`, `app/prompt-course/page.tsx`, on the wrapper `div`), so the other pages don't download it. `type-display` works only inside that wrapper; elsewhere `--font-anton` is unset and the text inherits the body font.
+- **Keep heavy client code behind `import()`,** in an effect and with a `typeof window` guard, as `king-street.tsx` does: the guard is what keeps the engine out of the Worker bundle.
+- **Old links to `/#…` must keep working.** The resume was at `/`, and citations, agents' answers and bookmarks still point at its lines. `BOOT_SCRIPT` forwards them to `/resume`, so an id on the front door must not reuse one of those names.
+- **The streetcar must never touch the raccoon.** How they keep clear is spread over `street.js`, `raccoon.js` and `pigeons.js`; `street.test.ts` plays the scene without drawing it, so run it after any change to how something moves. A change to how the street looks needs new still pictures (`scripts/king-street/posters.mjs`).
+- **Day and night on `/` follow `color-scheme`.** The `home-*` colours are `light-dark()` tokens and `night:` is the matching variant. Both work only inside `.home-root`; the other pages have one look.
 - **The global focus ring is in `@layer base`**, so a component's `outline-none` (with its own border or ring) wins.

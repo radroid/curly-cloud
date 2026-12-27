@@ -50,15 +50,8 @@ const SiteContext = createContext<SiteState | null>(null)
 const SkillHoverContext = createContext<[string | null, (id: string | null) => void]>([null, () => {}])
 
 const DESKTOP = '(min-width: 1024px)'
-/** The hero's question box; `/` and "Ask" buttons focus it while it's on screen. */
-export const HERO_PROMPT_ID = 'hero-q'
-/** The Ask panel's column (app/page.tsx). */
+/** The Ask panel's column (app/resume/page.tsx). */
 const ASK_PANEL_ID = 'ask'
-
-function onScreen(el: HTMLElement): boolean {
-  const r = el.getBoundingClientRect()
-  return r.bottom > 0 && r.top < window.innerHeight && r.width > 0
-}
 
 /**
  * Open every <details> around `el` (and `el` itself, and the disclosure named by its
@@ -140,27 +133,22 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
       setSheetOpen(true)
       return
     }
-    // On desktop the panel starts below the hero: bring it up so the answer is visible.
+    // On desktop the panel starts below the match: bring it up so the answer is visible.
     const panel = document.getElementById(ASK_PANEL_ID)
     if (panel && panel.getBoundingClientRect().top > 80) panel.scrollIntoView({ behavior: motionOff() ? 'auto' : 'smooth', block: 'start' })
   }, [])
 
   const focusAsk = useCallback(() => {
-    // While the hero is on screen its prompt is the nearest question box; the panel sits below it.
-    const hero = document.getElementById(HERO_PROMPT_ID)
-    if (hero && onScreen(hero)) {
-      hero.focus()
-      return
-    }
     setRequest({ id: nextId.current++, question: '', send: false })
     if (!window.matchMedia(DESKTOP).matches) setSheetOpen(true)
   }, [])
 
-  // Deep links: /#r-exp-eddy-mcp on load, or a later hash change, jumps to that line.
+  // Deep links: /resume#r-exp-eddy-mcp on load, or a later hash change, jumps to that line. #ask opens the panel.
   useEffect(() => {
     const fromHash = () => {
       const id = decodeURIComponent(window.location.hash.slice(1))
       if (id.startsWith('r-')) focusAnchor(id)
+      else if (id === ASK_PANEL_ID) ask('', { send: false })
     }
     const t = setTimeout(fromHash, 0)
     window.addEventListener('hashchange', fromHash)
@@ -168,7 +156,7 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(t)
       window.removeEventListener('hashchange', fromHash)
     }
-  }, [focusAnchor])
+  }, [focusAnchor, ask])
 
   // Save as PDF prints the whole resume: open every disclosure, then put them back.
   useEffect(() => {

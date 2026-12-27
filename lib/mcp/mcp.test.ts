@@ -308,13 +308,13 @@ describe('ask_raj', () => {
 
     const t = text(r)
     expect(t).toContain(cannedAnswer.text)
-    expect(t).toContain('[1] Resume · Eddy Solutions — resume/experience (resume section: Experience, https://curlycloud.dev/#r-exp-eddy-mcp)')
+    expect(t).toContain('[1] Resume · Eddy Solutions — resume/experience (resume section: Experience, https://curlycloud.dev/resume#r-exp-eddy-mcp)')
     expect(t).toContain('[2] What will you not compromise on? — interview/principles (private')
     expect(t).toContain('AI-generated')
 
     expect(r.structuredContent).toMatchObject({ answer: cannedAnswer.text, cited: [1, 2], provider: 'workers-ai', guarded: false })
     const [pub, priv] = r.structuredContent.sources
-    expect(pub).toMatchObject({ snippet: publicSource.snippet, url: 'https://curlycloud.dev/#r-exp-eddy-mcp', section: 'Experience', cited: true })
+    expect(pub).toMatchObject({ snippet: publicSource.snippet, url: 'https://curlycloud.dev/resume#r-exp-eddy-mcp', section: 'Experience', cited: true })
     expect(priv).toMatchObject({ visibility: 'private', snippet: null, url: null, section: null, title: privateSource.title })
 
     expect(h.answer).toHaveBeenCalledWith(h.env, {
