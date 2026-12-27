@@ -178,7 +178,7 @@ export const RESUME: ResumeData = {
         },
         {
           id: 'imap-mcp',
-          text: "Prototyped an MCP server over a client's self-hosted IMAP mail. Showed that acceptable latency needed a local index plus a response cache and estimated the cost to build and run it.",
+          text: 'Prototyped an MCP server over self-hosted IMAP mail with a friend. Showed that acceptable latency needed a local index plus a response cache and estimated the cost to build and run it.',
           tags: ['mcp', 'product'],
         },
         {

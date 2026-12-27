@@ -92,21 +92,6 @@ export const STORIES: Question[] = [
     why: 'What production agent failures really look like to him, and how he builds for recovery.',
   },
   {
-    id: 'stories-007',
-    topic: 'stories',
-    type: 'story',
-    depth: 2,
-    prompt:
-      "You prototyped an MCP server over a client's self-hosted IMAP mail, measured the tool latency, showed it needed a local index and a response cache, costed it and recommended stopping. Tell me about the conversation where you told the client.",
-    hint: 'Situation · what the numbers were · how you framed stopping · how they reacted · what you would do differently.',
-    followUps: [
-      'What latency did you measure, and what would acceptable have looked like?',
-      'Was there any pull to keep going, given that stopping meant less work for the studio?',
-      'What did the client do instead?',
-    ],
-    why: 'How he delivers a data-backed stop recommendation, even when it costs him work.',
-  },
-  {
     id: 'stories-008',
     topic: 'stories',
     type: 'story',
