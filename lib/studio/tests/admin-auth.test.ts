@@ -11,6 +11,7 @@ vi.mock('@/lib/rag', () => import('@/lib/studio/tests/fake-rag'))
 
 const sources = await import('@/app/api/admin/sources/route')
 const source = await import('@/app/api/admin/sources/[id]/route')
+const seed = await import('@/app/api/admin/seed/route')
 const logs = await import('@/app/api/admin/logs/route')
 const log = await import('@/app/api/admin/logs/[id]/route')
 const keys = await import('@/app/api/admin/keys/route')
@@ -45,6 +46,7 @@ const cases: Case[] = [
   { name: 'get source', path: '/api/admin/sources/:id', method: 'GET', handler: source.GET, setup: newNote },
   { name: 'patch source', path: '/api/admin/sources/:id', method: 'PATCH', handler: source.PATCH, setup: newNote, body: { title: 'New' } },
   { name: 'delete source', path: '/api/admin/sources/:id', method: 'DELETE', handler: source.DELETE, setup: newNote },
+  { name: 'load public notes', path: '/api/admin/seed', method: 'POST', handler: seed.POST },
   { name: 'list logs', path: '/api/admin/logs', method: 'GET', handler: logs.GET },
   { name: 'get log', path: '/api/admin/logs/:id', method: 'GET', handler: log.GET, setup: async () => 'log-1' },
   { name: 'flag log', path: '/api/admin/logs/:id', method: 'PATCH', handler: log.PATCH, setup: async () => 'log-1', body: { flagged: true } },

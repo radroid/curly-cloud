@@ -40,7 +40,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Se
 
   return (
     <KnowledgeView
-      initial={{ kind, topic, q, page, open: one(sp.open) || null, panel: panel === 'new' || panel === 'import' ? panel : null }}
+      initial={{ kind, topic, q, page, open: one(sp.open) || null, panel: panel === 'new' || panel === 'import' || panel === 'public' ? panel : null }}
       initialData={initialData}
     />
   )
