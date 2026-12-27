@@ -621,6 +621,9 @@ function AssistantMessage({ message: m }: { message: Message }) {
   )
 }
 
+/** How a public source is labelled; everything else public comes from the resume. */
+const PUBLIC_KIND: Partial<Record<CitationSource['kind'], string>> = { profile: 'Profile', note: 'Work note' }
+
 function SourceRow({ source: s, active, onOpen }: { source: CitationSource; active: boolean; onOpen: () => void }) {
   const isPublic = s.visibility === 'public'
   const label = isPublic ? s.title.replace(/^Resume · /, '') : topicLabel(s.topic)
@@ -637,7 +640,7 @@ function SourceRow({ source: s, active, onOpen }: { source: CitationSource; acti
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5 text-xs">
           <span className="truncate font-medium text-ink">{label}</span>
-          <span className="shrink-0 text-muted">{isPublic ? (s.kind === 'profile' ? 'Profile' : 'Resume') : 'In my own words'}</span>
+          <span className="shrink-0 text-muted">{isPublic ? PUBLIC_KIND[s.kind] ?? 'Resume' : 'In my own words'}</span>
           {isPublic && s.anchor && <span className="ml-auto shrink-0 text-forest">Show ↗</span>}
         </span>
         <span className="mt-0.5 line-clamp-1 text-xs text-muted">{isPublic ? s.snippet : `“${s.title}”`}</span>

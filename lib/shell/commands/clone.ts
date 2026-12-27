@@ -42,7 +42,7 @@ function cloneNotice(ctx: CommandContext): void {
     ctx.stderr,
     hi('▸ '),
     dim(
-      "You're talking to an AI clone of Raj, not Raj himself. It answers in his voice from his resume and his own interview answers, cites its sources, and can be wrong. Questions are logged to improve it.",
+      "You're talking to an AI clone of Raj, not Raj himself. It answers in his voice from his resume, his work notes and his own interview answers, cites its sources, and can be wrong. Questions are logged to improve it.",
     ),
   )
 }
@@ -153,7 +153,7 @@ const ask: CommandDef = {
   man: {
     synopsis: ['ask "QUESTION"', 'ask', 'echo QUESTION | ask'],
     description: [
-      "Ask Raj's AI clone. It answers in the first person from his resume and his own interview answers, and marks claims with [n]; the sources are listed underneath. Public sources link to the matching line on the website.",
+      "Ask Raj's AI clone. It answers in the first person from his resume, his work notes and his own interview answers, and marks claims with [n]; the sources are listed underneath. Public sources link to the matching line on the website.",
       'It is an AI: it can be wrong, and questions are logged so Raj can improve it. With no question you get a raj> prompt for a back-and-forth conversation; exit or Ctrl-D leaves it, Ctrl-C stops an answer.',
       'The answer is ordinary output, so pipes work: ask "…" | grep -i python.',
     ],

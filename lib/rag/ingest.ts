@@ -1,9 +1,10 @@
 /**
  * Ingest: upsert sources by id, skip unchanged content hashes, re-chunk and embed changed ones,
- * re-embed chunks whose embedding model is stale, optionally replace a whole kind, and bump
- * corpus_version. Per-source failures are reported in `errors[]`; the batch never throws for them.
+ * re-embed chunks whose embedding model is stale, optionally replace a whole kind or origin, and
+ * bump corpus_version. Per-source failures are reported in `errors[]`; the batch never throws for them.
  */
 import { resumeSources } from '@/content/resume'
+import { WORK_NOTES_ORIGIN, workNoteSources } from '@/content/work-notes'
 import { all, bumpCorpusVersion, now } from '@/lib/db'
 import type { AppEnv } from '@/lib/env'
 import { embed, embeddingModel } from '@/lib/llm'
@@ -76,7 +77,7 @@ interface Planned {
 export async function ingestSources(
   env: IngestEnv,
   inputs: SourceInput[],
-  opts: { replaceKind?: SourceKind } = {},
+  opts: { replaceKind?: SourceKind; replaceOrigin?: string } = {},
 ): Promise<IngestResult> {
   if (inputs.length > MAX_SOURCES_PER_INGEST) throw new IngestLimitError(inputs.length)
   const db = env.DB
@@ -167,12 +168,13 @@ export async function ingestSources(
     }
   }
 
-  // 5. Replace a whole kind: delete sources of that kind that weren't in this call.
-  if (opts.replaceKind) {
-    const rows = await all<{ id: string }>(db, 'SELECT id FROM sources WHERE kind = ?', opts.replaceKind)
-    const stale = rows.map((r) => r.id).filter((id) => !allIds.has(id))
-    if (stale.length) result.deleted = await deleteSourceRows(db, stale)
-  }
+  // 5. Replace a whole kind, or everything from one origin: delete its sources that weren't in this call.
+  const replaced = [
+    ...(opts.replaceKind ? await all<{ id: string }>(db, 'SELECT id FROM sources WHERE kind = ?', opts.replaceKind) : []),
+    ...(opts.replaceOrigin ? await all<{ id: string }>(db, "SELECT id FROM sources WHERE json_extract(meta, '$.origin') = ?", opts.replaceOrigin) : []),
+  ]
+  const stale = [...new Set(replaced.map((r) => r.id))].filter((id) => !allIds.has(id))
+  if (stale.length) result.deleted = await deleteSourceRows(db, stale)
 
   // 6. Re-embed chunks with no embedding or one from a different model (skip if AI is down).
   if (!embedFailed) result.embedded += await reembedStale(env, model)
@@ -203,7 +205,7 @@ async function reembedStale(env: IngestEnv, model: string): Promise<number> {
   return updates.length
 }
 
-/** Seed/refresh the public half of the corpus from content/resume.ts (resume + profile). */
+/** Seed/refresh the public half of the corpus from content/ (resume, profile and work notes). */
 export async function seedPublic(env: IngestEnv): Promise<IngestResult> {
-  return ingestSources(env, resumeSources(), { replaceKind: 'resume' })
+  return ingestSources(env, [...resumeSources(), ...workNoteSources()], { replaceKind: 'resume', replaceOrigin: WORK_NOTES_ORIGIN })
 }

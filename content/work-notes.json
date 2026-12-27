@@ -1,0 +1,464 @@
+[
+  {
+    "id": "note:eddy:role:about",
+    "topic": "experience",
+    "title": "Eddy Solutions: what I do there",
+    "body": "I joined Eddy Solutions in Toronto in April 2026 as Lead Software Developer. Eddy makes water-leak detection systems for buildings: sensors, meters and shut-off valves, and the software that tells people when something is wrong. I lead software on the team that turns the device data into web apps and insights. In 2026 I worked on four main things: Eddy HQ, a new web app that brings the work of two older apps together, the services that save about 2 million readings a day from 150,000+ LoRaWAN devices for analytics, an internal work tracker with an MCP server for AI agents, and a redesign of the leak-alert emails."
+  },
+  {
+    "id": "note:eddy:role:split",
+    "topic": "leadership",
+    "title": "Eddy Solutions: what I do, what AI agents do and what the team does",
+    "body": "At Eddy I direct AI coding agents, and they typed most of the code in the projects I describe. My part is the goal, the scope, the design decisions, the checks that say a task is done, testing by hand, and the call to release. For the move of the sensor ingestion I also ran the production steps myself. I don't work alone. An outside backend team owns the core C# API and wrote most of its routes, and its senior developers approved the pull requests for Eddy HQ. The data team owns the analytics and the tables where sensor readings land. Colleagues in product and in the field shaped what we built."
+  },
+  {
+    "id": "note:eddy:role:limits",
+    "topic": "experience",
+    "title": "What I don't share about my work at Eddy",
+    "body": "I'm glad to explain how I built things at Eddy and why. I don't share the names of customers, buildings, colleagues or suppliers, security details, or plans that aren't public yet. The performance numbers I give come from benchmarks, test runs or comparisons, and I say which one it was. For more depth on a technical decision, talk to me directly."
+  },
+  {
+    "id": "note:eddy:role:backend-team",
+    "topic": "leadership",
+    "title": "Eddy: working with an outside backend team",
+    "body": "The backend team I work with at Eddy is an outside company. I prepare the requests, test what they deliver, contribute C# to their API, and follow up every week on what is open. Their senior developers approve the pull requests for Eddy HQ, the new web app."
+  },
+  {
+    "id": "note:eddy:web-app:situation",
+    "topic": "experience",
+    "title": "Eddy HQ: what it is and what problem it solves",
+    "body": "Eddy HQ is the new web app of Eddy Solutions. I led its design and build, from the first commit in August 2026 to production in December 2026. Property managers, building staff, installers and our own support team all work with the same things: a building's devices, alerts, valves and readings. That work was spread over two older web apps, a dashboard for property managers and an app for installers, so a person with both jobs had to use both. The new app brings the work together for eight roles, from a building user to a super admin. Each person sees one app with the parts that are theirs."
+  },
+  {
+    "id": "note:eddy:web-app:my-part",
+    "topic": "leadership",
+    "title": "Eddy HQ: my part in it",
+    "body": "On Eddy HQ, the new web app at Eddy Solutions, I owned the scope, the rules for each role, the architecture, the hand testing and the decision to go to production. I had the large choices recorded as decision records, so that anyone can see what was decided and why. AI coding agents wrote most of the front-end code under my direction. The backend team built most of the API behind it. I also contributed C# to that API: permissions for each role, password reset, and one call that returns device counts for every building group at once. Another developer approved each pull request before it reached the main branch."
+  },
+  {
+    "id": "note:eddy:web-app:stack",
+    "topic": "engineering",
+    "title": "Eddy HQ: the tech stack",
+    "body": "Eddy HQ, the new web app at Eddy Solutions, is built with Nuxt 4 and Vue 3 in TypeScript, with Nitro server routes as a thin server layer. The interface uses Tailwind, Reka UI and shadcn-vue. TanStack Query handles data from the server, Pinia holds the little state that lives only in the browser, Zod validates input, and ECharts draws the charts. It installs like an app on a phone (a PWA) and scans barcodes in the browser. Behind it are a C#/.NET API and SQL Server, and it runs on Azure App Service. Tests run in Vitest and Playwright. The business rules stay in the C# API on purpose, so that they live in one place."
+  },
+  {
+    "id": "note:eddy:web-app:one-app",
+    "topic": "decisions",
+    "title": "Eddy HQ: why one app and not two, and how I changed my mind",
+    "body": "Eddy HQ is one app because of a decision I first argued against. In May 2026 a colleague in product suggested that one app should replace both the property manager dashboard and the installer app at Eddy. I wanted a separate front end for each audience, because a separate address is a real security boundary. By August I had gone through every capability for every role, and the evidence was against me. Almost nothing was for Eddy staff only, so the boundary would have protected very little. And one person can be both installer and property manager on the same building, and would have needed both apps. On 6 August I recorded the decision for one app, with my old argument and the answer to it in writing. It had one condition: the server has to enforce who may do what, not only the screen."
+  },
+  {
+    "id": "note:eddy:web-app:framework",
+    "topic": "decisions",
+    "title": "Eddy HQ: why I chose Nuxt over Next.js and TanStack Start",
+    "body": "To choose a framework for Eddy HQ, the new web app at Eddy Solutions, I had the same slice of the server layer built three times in June 2026: in Next.js, in Nuxt and in TanStack Start. All three showed that the business rules could stay in C#, with only a thin TypeScript layer in front, so the choice came down to other things. I picked Nuxt 4. The front end and the server layer are one codebase in one language. Its layout of one file per route and per verb reads almost like ASP.NET routing, which the backend developers already know. And the tooling for installable web apps is mature on Vite, which Nuxt uses. The three trial versions were thrown away."
+  },
+  {
+    "id": "note:eddy:web-app:permissions",
+    "topic": "engineering",
+    "title": "Eddy HQ: how eight roles share one app safely",
+    "body": "Eight roles use Eddy HQ, the new web app at Eddy Solutions, so its screens don't ask \"which role is this?\". They ask \"may this person do this here?\". A person's permissions turn into a set of capabilities, and pages, buttons and menus follow from those. When the app can't tell, it shows less, not more. Hiding a button is only a convenience, so the backend has to refuse the action as well. That was my condition for building one app at all. The permissions for each role are defined in the backend, so the app and the API agree. Before release, an automated check signed in as every role and compared 41 permissions with what that role should have."
+  },
+  {
+    "id": "note:eddy:web-app:valves",
+    "topic": "stories",
+    "title": "Eddy HQ: designing a switch that shuts off a building's water",
+    "body": "In Eddy HQ, the new web app at Eddy Solutions, a person can open or close a water valve from a screen. The hard part is honesty: the backend answers \"queued\", which is not the same as \"the valve moved\". So the app claims only what the valve itself has reported: open, closed or requested. If no report comes, it says that the valve did not report, shows the last known position, and never guesses at a cause. Every command asks for confirmation first, because one valve can feed more of a building than its label says. A device that is offline takes no command. The rule has a cost that we accepted: a valve that did move but never reported reads as \"did not report\"."
+  },
+  {
+    "id": "note:eddy:web-app:speed",
+    "topic": "engineering",
+    "title": "Eddy HQ: a page load cut from 6.3 to 0.9 seconds",
+    "body": "Before Eddy HQ, the new web app at Eddy Solutions, was released, the home page of a building took 6.3 seconds to show all its data in my benchmark. Several screens were reading every alert that a building had ever had. The fix was to read less, with paging and narrower queries, and I made it together with the backend team. The same page then took 0.9 seconds, and SQL Server did 98% fewer logical page reads. Two other test buildings improved in a similar way. The limits matter: this was a local benchmark on a copy of staging data, with medians of a few loads. It is not a production measurement, and the backend changed in other ways too."
+  },
+  {
+    "id": "note:eddy:web-app:bulk-call",
+    "topic": "engineering",
+    "title": "Eddy HQ: replacing calls per row with one bulk call",
+    "body": "The list of building groups in Eddy HQ, the new web app at Eddy Solutions, asked the backend for device counts row by row. That is the classic N+1 problem: it looks fine on a short test list, and the cost grows with every row. I replaced it with one backend call that returns the counts for the whole list in one query. My part included the C# in the backend API as well as the front end. The new call went in as a separate route, so nothing that already used the old one was affected."
+  },
+  {
+    "id": "note:eddy:web-app:testing",
+    "topic": "engineering",
+    "title": "Eddy HQ: how it was tested before release",
+    "body": "For Eddy HQ, the new web app at Eddy Solutions, I set up a pre-release test suite. I set the pass rules and agents wrote the code. It signs in as each role, compares permissions, and goes through the main user flows at phone and desktop size, in light and dark mode. It can also post simulated device data, so a leak or an offline sensor can be tested without hardware. A second harness measures page time and database cost on local copies, and a generated database at production size, filled with made-up data, helps find slow queries. Colleagues who will use the app tested it as well, and what they found became tickets."
+  },
+  {
+    "id": "note:eddy:web-app:result",
+    "topic": "experience",
+    "title": "Eddy HQ: the result so far",
+    "body": "Eddy HQ, the new web app at Eddy Solutions, went from first commit in August 2026 to production in December 2026, about four months, with one engineer directing AI agents on the app and an outside backend team behind the API. So far a small group inside the company uses it, and the two older apps still run beside it. It is too new for me to claim a business result such as fewer support calls. What I can show is the route: one decision record for each large choice, a measured speed-up, and permissions checked for every role."
+  },
+  {
+    "id": "note:eddy:ingestion:situation",
+    "topic": "experience",
+    "title": "Eddy sensor ingestion: the project",
+    "body": "Two small web services at Eddy receive readings from water sensors, meters and valves, and save them to the SQL Server database behind the company's analytics and internal reports. There is one for each LoRaWAN network, and together they receive about 2 million readings a day from 150,000+ devices. When I took this on in October 2026, both ran on one shared virtual machine. In December 2026 both were saving to production from containers on Azure App Service. I planned the move, set the rules for it, and ran the production steps myself. AI agents wrote most of the code and the test bench."
+  },
+  {
+    "id": "note:eddy:ingestion:problem",
+    "topic": "engineering",
+    "title": "Eddy sensor ingestion: why a webhook is harder than it looks",
+    "body": "A webhook is a small service that another system calls to hand over data. Its answer code is a promise. When any webhook answers 200, the sender considers the message delivered and forgets it. If the save then failed, nobody would know. At the same time the sender waits only a few seconds, and a busy database can be slow for longer than that. So for Eddy's sensor ingestion the design had to do three things at once: answer in time, never say \"saved\" when it isn't, and keep readings safe while SQL Server is slow, full or away."
+  },
+  {
+    "id": "note:eddy:ingestion:rule",
+    "topic": "engineering",
+    "title": "Eddy sensor ingestion: answer 200 only when the reading is saved",
+    "body": "For Eddy's sensor ingestion I set one rule in November 2026: answer 200 only when the reading is surely saved. The design follows from it. The service first tries to write to SQL Server within a time limit. If that is slow or fails, it saves the reading to a shared disk and loads it into SQL later. If neither works, the rule is to answer 503, so that the sender still has the reading and tries again. A circuit breaker skips SQL for a short time after a failure, so requests don't pile up behind a database that is down. A body that can't be read is set aside, so a person can look at it later."
+  },
+  {
+    "id": "note:eddy:ingestion:tests",
+    "topic": "engineering",
+    "title": "Eddy sensor ingestion: 470+ test runs before release",
+    "body": "Before Eddy's new ingestion service replaced the old one, I directed 470+ test runs. About half tested the service itself, and half were design experiments that compared options such as queues, caches and other languages. The bench had SQL Server in a container, a proxy that injects faults, and a load generator. We paused the database, filled the disk, restarted the service under load and sent spikes of traffic. The tests changed the design. In one cloud test, a restart under load on a small hosting plan lost readings that had already been acknowledged. The larger plan lost none, so I chose that one."
+  },
+  {
+    "id": "note:eddy:ingestion:slow-folders",
+    "topic": "stories",
+    "title": "Eddy sensor ingestion: what a full-disk stress test showed",
+    "body": "In one test of Eddy's ingestion service we kept the database disk full for an hour, to see if the fallback to a shared disk would hold. It did not: after about half an hour the service stopped keeping up. The evidence pointed to two causes. The readings waiting on the shared disk made one very large folder, which is slow to search on a network file share, and the cost of each save grew with the number of files. A newer version held for two hours of the same fault: 99.9% of the posts were answered in time, and every reading was in the database at the end. Catching up afterwards took about an hour, which is longer than my target. This was all on a test bench."
+  },
+  {
+    "id": "note:eddy:ingestion:side-by-side",
+    "topic": "stories",
+    "title": "Eddy sensor ingestion: old and new side by side on live traffic",
+    "body": "Before I switched Eddy's sensor readings to the new service, the old and the new one ran side by side for 92 hours in December 2026, on 6.28 million live readings from the larger of the two networks. The sending side, which an AWS specialist extended for this, posted every live reading to both. The old service kept writing to production and the new one wrote to staging tables, so the new one could not change production data. The average response time went from 200 ms to 40 ms. Most of that gain is in the slow moments, because a typical reading was already quick on the old service. The sender did not have to give up on a single reading to the new one. I showed the team the comparison, and we agreed to switch."
+  },
+  {
+    "id": "note:eddy:ingestion:switch",
+    "topic": "engineering",
+    "title": "Eddy sensor ingestion: switching a live feed without a gap",
+    "body": "The switch of Eddy's sensor feed to the new service in December 2026 was small on purpose. The sender was already posting to both services, so nothing new had to be turned on that day. First the new service was pointed at the production tables, then the old one was taken out of the sender's rule. The two overlapped for a short time, so there was never a moment when nothing was listening. I ran the steps myself. The second network began saving to production through the new service the same day, with its old service still running beside it at first."
+  },
+  {
+    "id": "note:eddy:ingestion:stack",
+    "topic": "engineering",
+    "title": "Eddy sensor ingestion: the tech stack",
+    "body": "Eddy's ingestion service is written in Python with Flask and gunicorn, and writes to SQL Server through pyodbc. It ships as a Docker image to Azure App Service, with Azure Files for the shared disk, Key Vault for secrets, a container registry, and Azure Monitor with Log Analytics for logs and alerts. The infrastructure is written in Bicep. On the sending side, one network goes through AWS IoT Core and a Lambda function. The test bench runs in Docker Compose with SQL Server, a fault-injecting proxy, nginx and a load generator."
+  },
+  {
+    "id": "note:eddy:ingestion:alerts",
+    "topic": "engineering",
+    "title": "Eddy sensor ingestion: replaying alerts on past data",
+    "body": "The first alert rules for Eddy's ingestion service sent too many emails. They were split into two levels, what needs a person now and what can wait, and tuned until a replay of the first days of live traffic sent none. Since then I have new alerts replayed on past data before they are switched on. The health alerts for the wider platform, in December 2026, were first replayed on a week of history. They run in Azure Monitor, and AI agents set them up under my direction."
+  },
+  {
+    "id": "note:eddy:tracker:situation",
+    "topic": "experience",
+    "title": "Eddy work tracker: what it replaced and what it does",
+    "body": "In 2026 Eddy tracked features and bugs in a shared Excel sheet, with Jira and email chains around it. I built an internal web app to replace that, in use since June 2026. It holds tickets, sprints, comments and test rounds with checklists. A ticket carries its own test list, so there is a record of what was checked. Staff, field technicians, vendors and AI agents work in the same system, each with their own access. It is built with Next.js, React, TypeScript, Prisma and PostgreSQL, with Microsoft sign-in. I decided the scope, the data model and the roles, and agents wrote much of the code."
+  },
+  {
+    "id": "note:eddy:tracker:permissions",
+    "topic": "engineering",
+    "title": "Eddy work tracker: keeping a restricted project private",
+    "body": "Some projects in Eddy's work tracker are visible to only a few people. Hiding them on the list page is the easy part. A title can still leak through search, an export, a count or a link from another ticket. So I made it a rule in the code: every function that reads tickets for a person has to be told who is asking. For someone without access, a hidden ticket gives exactly the same answer as a ticket that doesn't exist, so the answer itself gives nothing away."
+  },
+  {
+    "id": "note:eddy:tracker:speed",
+    "topic": "engineering",
+    "title": "Eddy work tracker: a slow list made five times faster",
+    "body": "The ticket list in Eddy's work tracker had become slow: a click on a filter took about 1.5 seconds to settle. I had it measured before anything was changed. The page mounted 648 select menus at once, drew both the phone and the desktop version of the list, and read the same user preferences several times per request. After those were fixed, the same click took 269 ms instead of 1,538, and the server's first response took 267 ms instead of 895. These are medians of seven runs of a production build on my own machine in August 2026, with a little over 200 tickets."
+  },
+  {
+    "id": "note:eddy:tracker:mcp",
+    "topic": "ai",
+    "title": "Eddy work tracker: the MCP server for AI agents",
+    "body": "I built an MCP server for Eddy's work tracker, so that AI agents such as Claude can read tickets, create and update them, comment, and record test results. It has 24 tools. The main design choice was that agents work under permission rules, as people do. Each tool names the permission it needs, and the server checks it against the current role of the person or agent that is calling. In a two-week sample in autumn 2026, agents made about 1,870 calls: about 1,470 reads and 400 writes."
+  },
+  {
+    "id": "note:eddy:tracker:mcp-access",
+    "topic": "ai",
+    "title": "Eddy work tracker: how I give AI agents safe access",
+    "body": "For the MCP server on Eddy's work tracker, I wanted a mistake by an agent to be small and easy to trace. People connect with a personal token that must have an expiry date. The server stores only a hash of it, and the token stops working when the person is removed. Writes are rate-limited. Agents write under their own account and not under mine, so the history of a ticket shows who really did what. My own identity is read-only for agents."
+  },
+  {
+    "id": "note:eddy:tracker:sync",
+    "topic": "ai",
+    "title": "Eddy work tracker: a script instead of an agent for ticket status",
+    "body": "Tickets for Eddy HQ, Eddy's new web app, used to fall behind the code after a merge. I first thought of agents for that, then asked for a plain script. Every 15 minutes it looks at the pull requests, links each one to its ticket by the number in the title, and moves the ticket: to \"in progress\" when a pull request opens, and to \"testing\" when the last one merges. It never moves a ticket backwards, and it uses no model. When a job has one right answer, a script is cheaper than an agent and easier to check. It has run since late December 2026, so there is no result to report yet."
+  },
+  {
+    "id": "note:eddy:tracker:field",
+    "topic": "experience",
+    "title": "Eddy field reports: a phone page for technicians",
+    "body": "Eddy's field technicians report a faulty device from their phone, on a page I had built into the work tracker in September 2026. They scan the serial number, choose the site, and add photos and a voice note. The report becomes a ticket. The serial number is checked against the device records through a read-only login that can see only the few columns it needs. If that check is not available, the form still works with typed text, because a technician in a basement should not be blocked by a lookup. Colleagues asked for an Excel export and a field for how it was solved, and I added a weekly summary email."
+  },
+  {
+    "id": "note:eddy:emails:situation",
+    "topic": "experience",
+    "title": "Eddy alert emails: the project and the problem",
+    "body": "When a sensor finds water, the email has to be understood at a glance. Eddy's alert emails had an old look, and I wanted one design whose main button works in every version of Outlook. In 2026 I redesigned 19 leak and device alert emails, with English and French versions and one shared frame around them. The redesign went to production in July 2026. I did the inventory, set the design direction, chose how to roll it out and planned the way back. Agents wrote much of the HTML and SQL."
+  },
+  {
+    "id": "note:eddy:emails:override",
+    "topic": "stories",
+    "title": "Eddy alert emails: why changing the template would have changed almost nothing",
+    "body": "The obvious way to redesign Eddy's alert emails was to change the default template. The inventory showed why that would have failed. A building can have its own copy of an email, and that copy wins over the default. For the alerts that are sent most, almost every building had its own copy. So the new default would have looked finished in a test, and most people would still have received the old email. The real work was to update the copy of every building in scope as well. We found that in the data before the rollout, not after it."
+  },
+  {
+    "id": "note:eddy:emails:smaller",
+    "topic": "decisions",
+    "title": "Eddy alert emails: dropping my own bigger plan",
+    "body": "My first plan for Eddy's alert emails in May 2026 was a new content system with versioned templates. Then I looked at the data. Most of the buildings' own copies were the same few variants, so the variety that a content system would manage hardly existed. In June I dropped that plan and chose a direct, checked update of the existing content. It needed no new system and no change to the database schema, and the new emails were live in July."
+  },
+  {
+    "id": "note:eddy:emails:rollout",
+    "topic": "engineering",
+    "title": "Eddy alert emails: changing live content safely",
+    "body": "The new alert emails at Eddy went live as a bulk change to production data, so the safety was in the scripts. Each step first made a backup copy of the table. After each write, a check compared the row counts and a hash of the content with what was expected, for each language. A rollback script was ready before the first write. The same scripts ran on development, then on staging, then on production, with nothing edited in between. English and French were separate, so one could go ahead of the other."
+  },
+  {
+    "id": "note:eddy:emails:clients",
+    "topic": "engineering",
+    "title": "Eddy alert emails: one design for Outlook, Gmail and phones",
+    "body": "An HTML email has to work in programs that disagree with each other. For Eddy's alerts I wanted one version that holds up in classic Outlook, new Outlook, Gmail, Apple Mail and Android, in light and dark mode. That means tables, inline styles and a button that is drawn without modern CSS. For the emails that had test data, the test harness used the real production code to compose them, not a copy of it, and sent them to real inboxes. One thing could not be fixed: new Outlook recolours large dark areas in dark mode, and I accepted that. I have no figures on opens or support calls, so I don't claim an effect on them."
+  },
+  {
+    "id": "note:eddy:installer:situation",
+    "topic": "experience",
+    "title": "Eddy installer app: what I built",
+    "body": "Installers at Eddy use a separate web app to set up units, sensors and gateways in a building. It was one of my first projects there, from April 2026. I built a self-service password reset, a history of replaced devices and sensors, a button to restart a gateway from a distance, and a sensible default for metric or imperial units. The app is Vue with a .NET API. The password reset touched three repositories that had to be released in the right order. The restart button has a cooldown, so that nobody presses it again while the gateway is still starting; the backend team built the core of that call."
+  },
+  {
+    "id": "note:eddy:installer:units",
+    "topic": "stories",
+    "title": "Eddy installer app: a small feature with a border problem",
+    "body": "Eddy's installer app needed a sensible default for metric or imperial units, so that installers would not have to choose every time. An earlier plan was one setting for each group of buildings. The data showed that some groups have addresses in both the United States and Canada, so one setting would be wrong for part of them. The default now comes from the country of each service address, which is also what management had asked for. It is a small feature, and the real data decided the rule."
+  },
+  {
+    "id": "note:eddy:agents:two-ends",
+    "topic": "ai",
+    "title": "Working with AI agents: a person at the two ends",
+    "body": "Most of the code I shipped in 2026 was typed by AI coding agents, mainly Claude Code. My working model puts a person at the two ends. At the start I define the goal. At the end I check the result and decide on the release. The agents work in the middle and choose how to build it. This only works when an agent can check its own work, so each project gets a way to do that: tests, a staging copy, or a script that prints the answer. It moved my attention to what should be built and whether the result is right."
+  },
+  {
+    "id": "note:eddy:agents:done-when",
+    "topic": "ai",
+    "title": "Working with AI agents: every task ends with 'Done when'",
+    "body": "Every task of any size that I give to an AI agent ends with a short list called \"Done when\": things you can observe that show the goal is met. It says what must be true, and it leaves the how to the agent. \"The export has the new column and its test passes\" is a check. \"Improve the export\" is not. Pull requests follow the same idea: they start with how risky the merge is and which files a person should read, so that a person's time goes where a mistake would hurt."
+  },
+  {
+    "id": "note:eddy:agents:rules",
+    "topic": "ai",
+    "title": "Working with AI agents: corrections go into files, and files stay short",
+    "body": "When I correct an AI agent, the correction goes into a file that every later agent reads. Otherwise I would give the same correction again and again. The risk is that these files grow until agents stop following them, so I also cut. In October 2026 I reduced the skill text that was loaded into each session by 60%, from about 29,400 characters to 11,600. In other repositories I rolled out AGENTS.md instructions and review guidelines in the same way: only what an agent can't find out by itself."
+  },
+  {
+    "id": "note:eddy:agents:context-cost",
+    "topic": "ai",
+    "title": "Working with AI agents: where the tokens really go",
+    "body": "In December 2026 I had two days of my AI agents' token use audited with a script. The result: 57% of the spend came from calls that carried more than 200,000 tokens of context. Long conversations were the cost, more than hard problems, because each call reads the whole conversation again. I lowered the point at which a conversation is summarised, and moved to one short conversation per task, with its state in files. I have not measured the saving afterwards, so I don't quote one."
+  },
+  {
+    "id": "note:eddy:agents:one-thread",
+    "topic": "failure",
+    "title": "Working with AI agents: why I dropped the coordinator agent",
+    "body": "I first ran AI agents with a coordinator: one long conversation that handed out work and collected the results. It kept losing the thread. Its context filled up and was summarised over and over, and details disappeared each time. In December 2026 I replaced it with one conversation for each task. That conversation does the work, reviews it and reports to me directly. What several of them need to know is in files, not in the memory of one agent. When a task ends, its conversation is closed."
+  },
+  {
+    "id": "note:eddy:agents:record",
+    "topic": "ai",
+    "title": "Working with AI agents: a decision log that agents can search",
+    "body": "My AI agents kept working out again what another agent had already settled, and sometimes they contradicted it. So in November 2026 I set up a private repository in which every decision and plan is one dated file. A small command-line tool adds records, searches them and checks them. A record is not rewritten. A new one replaces it and names the old one, so a search shows the current answer first. The check refuses text that looks like a secret or customer data. It held about 500 records after six weeks. So far its users are me and my agents."
+  },
+  {
+    "id": "note:eddy:agents:queue",
+    "topic": "stories",
+    "title": "Working with AI agents: when several agents share one laptop",
+    "body": "Several AI agents that build and test at the same time can bring a laptop down. I had a small queue made for the heavy jobs: two run at once, the others wait, and a job doesn't start when memory is low. A stranger problem followed. A browser test run that had been stopped went on in the background for almost half an hour and spoiled two other runs. The stop command followed parent processes, and that chain was broken by the shell. The fix was to start each job inside a Windows job object, which ends everything in it together, and to add a test for exactly that case."
+  },
+  {
+    "id": "note:eddy:agents:access",
+    "topic": "ai",
+    "title": "Working with AI agents: what they are allowed to touch",
+    "body": "An AI agent should be able to look at a lot and change little. For analysis, my agents at Eddy have their own read-only access to the cloud accounts. A change to production needs my go first. When an agent writes to a ticket, it uses its own account with its own permissions, so the history shows that an agent did it."
+  },
+  {
+    "id": "note:eddy:agents:alert-triage",
+    "topic": "ai",
+    "title": "An AI agent that looks at cloud alerts first",
+    "body": "In December 2026 I set up an alert triage agent at Eddy. When a cloud alert fires, the agent is started, reads the evidence, judges it against written rules, and sends me a chat message only in an emergency. The rest goes into one line of my morning summary. It can only read, so it investigates and never repairs. A plain script without a model checks every few minutes that no alert was missed when the agent service is down. The first drill found a mistake: the agent judged a new alert together with an older one and sent nothing. That was fixed, and in the repeat the message arrived after I started the agent by hand. It is too new for me to claim results."
+  },
+  {
+    "id": "note:eddy:agents:daily-brief",
+    "topic": "ai",
+    "title": "An AI agent that writes my morning brief",
+    "body": "Since November 2026 a scheduled AI agent has written me one page each morning. It reads my work tools, with read-only access, and says what moved yesterday and what needs me today. When I tell it what was not useful, that goes into its instructions. Two early runs were missed, so now a small script checks every 15 minutes whether the page is due and starts it once. It is a personal tool with one user, me."
+  },
+  {
+    "id": "note:eddy:agents:aws-access",
+    "topic": "ai",
+    "title": "Read-only cloud access for AI agents, tested",
+    "body": "In November 2026 I gave my AI agents read-only access to Eddy's AWS account, with short-lived sign-ins and no stored AWS keys. The limits were then tested with AWS's policy simulator: it refused all 48 actions tried that would change something or read a secret."
+  },
+  {
+    "id": "note:eddy:evals:method",
+    "topic": "ai",
+    "title": "How I evaluate an AI set-up",
+    "body": "Before I rely on an AI set-up, I test it on work where the right answer is known. In December 2026 I ran a series of these trials at Eddy, with agents doing the runs. The answers stay hidden from the agents that are tested, and a second agent checks the claims. The checkers get tested too: in one trial 36 false answers were planted among right ones, and they caught all 36. I look at the cost next to the result, and I write down what the test can't show. The samples are small, so I treat the results as a guide and not as proof."
+  },
+  {
+    "id": "note:eddy:evals:panel",
+    "topic": "ai",
+    "title": "AI code review: my own multi-agent panel was not worth it by default",
+    "body": "I had designed a review panel of AI agents: three researchers, a second agent that checks each of them, and a judge. In December 2026 I tested it against simpler set-ups on four real pull requests with 46 real defects, 32 proven beforehand and 14 more that the agents found. My panel found 36. Three plain agents with the same instructions found 34, for a little over half the tokens. That is too close to call: one agent alone found between 23 and 30, depending on the run. Every set-up missed 7 of the 32. So I now use one agent for a narrow question and keep the panel for work where a mistake is costly."
+  },
+  {
+    "id": "note:eddy:evals:review-bench",
+    "topic": "ai",
+    "title": "AI code review: what a benchmark on our own bugs showed",
+    "body": "In December 2026 I benchmarked AI code reviewers on 21 past changes at Eddy with 23 known bugs. I compared how many bugs each one found, how many comments were useless, and what it would cost per month. The best set-up found 10 of the 23, two of them with a hint, plus 20 real bugs that nobody had listed. A cheaper one, a mid-size model that reads each change twice with a page of our own past mistakes beside it, found 8 and 14. And 12 of the 23 were found by no reviewer at all. My conclusion: AI review is a useful extra reader and not a safety net. I had not switched any of them on when the test ended."
+  },
+  {
+    "id": "note:eddy:evals:onboarding",
+    "topic": "ai",
+    "title": "Do working rules and a decision log help a newcomer?",
+    "body": "I wanted to know if my written rules and decision log really help. In December 2026 AI agents that knew nothing about Eddy played the new colleague and got five first-day jobs, such as adding a column to an export or finding out why a message was not sent. With one code repository alone, 3 of 8 tries succeeded. With the working rules and the decision log as well, 8 of 8 did. The failed tries needed something outside that repository: other code, or the way the team writes a pull request. A few added sentences in the README fixed the same jobs too. It is a small test with agents, not with people."
+  },
+  {
+    "id": "note:eddy:evals:data-dictionary",
+    "topic": "ai",
+    "title": "When does a data dictionary help an AI agent?",
+    "body": "In December 2026 I tested whether a data dictionary helps an AI agent that answers business questions with SQL. All data was made up. When the agent could look at the rows, the dictionary hardly mattered: 36 of 40 right with it, 35 without. When the agent could see only the table structure, it mattered a lot: 27 of 40 with it, 16 without. So the dictionary is worth its upkeep where an agent writes queries without seeing data. The dictionary needed checking too: a second reader found a wrong point in 32 of the 175 entries they checked."
+  },
+  {
+    "id": "note:eddy:evals:runbooks",
+    "topic": "ai",
+    "title": "Do runbooks make AI agents safer in an incident?",
+    "body": "In December 2026 I tested one-page runbooks for ten kinds of failure, with AI agents and made-up incidents. With a page, the agents found the broken part in all 59 tries and never proposed a dangerous step. Without one they still found it in 46 of 50, but proposed something dangerous in 9 of 60. So in this trial the pages mostly prevented harm. A smaller trial afterwards did not show that effect. The first version of the pages had 21 wrong claims out of 123, and a later check still found 5 in 160, which were then repaired. No person has used the pages in a real incident yet."
+  },
+  {
+    "id": "note:eddy:other:cloud-cost",
+    "topic": "experience",
+    "title": "Cloud cost: alerts first, savings later",
+    "body": "In August 2026 I set up budgets and cost-anomaly alerts on Eddy's Azure subscriptions. I also keep a register of possible savings, with the evidence for each. One check is a good example of why the evidence matters: costs seemed to fall by more than a third over two days, and the cause was that the billing data for those days had only partly loaded. I have found savings but I don't claim any as made."
+  },
+  {
+    "id": "note:eddy:other:source-control",
+    "topic": "engineering",
+    "title": "Bringing analytics code into version control",
+    "body": "In November 2026 I had Eddy's analytics jobs, notebooks, alert scripts and R Shiny apps brought together in one repository. Each change is scanned for secrets, linted for Python and shell, and parsed for R. The gain is that a change can be seen and reviewed before it is used."
+  },
+  {
+    "id": "note:eddy:other:simulators",
+    "topic": "engineering",
+    "title": "Testing leaks, freezes and radio limits without hardware",
+    "body": "You can't flood a building to test an alert. At Eddy I had simulators built that put a development database into any situation: a mass installation, a burst pipe, a freeze, a gateway that goes down. One command starts a local copy of the product around it. In December 2026 a radio simulator followed, which estimates how many water meters one LoRaWAN gateway can carry at different reporting intervals, with collisions and data rates taken into account. Its results are simulated and have not been checked against real devices."
+  },
+  {
+    "id": "note:eddy:other:knowledge-hub",
+    "topic": "experience",
+    "title": "An internal knowledge hub, built and paused",
+    "body": "In July and August 2026 I built an internal knowledge hub for Eddy: a map of how a device moves through the company, from sale to installation to support, with each team's documents attached to the step they belong to. It also had a feed meant for AI search. It was built with TanStack Start, PostgreSQL and Azure storage. I paused it in August 2026, when Eddy HQ took priority, so I describe it as built and not as adopted."
+  },
+  {
+    "id": "note:eddy:other:workshop",
+    "topic": "leadership",
+    "title": "Teaching colleagues to work with AI agents",
+    "body": "In autumn 2026 some colleagues at Eddy wanted to learn how I use AI at work, and that became a hands-on workshop called AI for Real Work. I started with a survey, then ran a kickoff in November 2026. We talked about what people use today and what gets in the way, and in a live demo an agent explained a real codebase to the people who maintain it. I also prepared lesson material, including a git lesson for people who have never used it. The aim is not to turn everyone into a developer. It is that each person can improve their own workflow. So far that is one session, so I don't claim a result."
+  },
+  {
+    "id": "note:eddy:other:sql-log",
+    "topic": "engineering",
+    "title": "SQL Server: an oversized transaction log",
+    "body": "In November 2026 I cut the transaction log of a production SQL Server at Eddy from 487 GiB to 20 GiB, in two steps, and added disk-space alerts. I ran the changes myself. Shrinking a log only buys time. It grows back if the cause stays, so the alerts matter as much as the clean-up."
+  },
+  {
+    "id": "note:eddy:other:humidity",
+    "topic": "stories",
+    "title": "A sensor study with an honest negative result",
+    "body": "In 2026 I directed a study at Eddy of 17.4 million humidity readings, to see if humidity near a sensor predicts a water leak. It tells you well that something is wet now (AUC 0.95) and only weakly that it will get wet later (AUC 0.70). To catch most future leaks, you would have to flag more than half of all devices. So the study advised against an early-warning feature built on humidity alone."
+  },
+  {
+    "id": "note:site:what",
+    "topic": "builds",
+    "title": "curlycloud.dev: what this site is",
+    "body": "curlycloud.dev is my resume with an AI clone of me built in. Visitors can read it as a web page, use it as a terminal, or ask the clone. The clone answers in the first person from my resume and my own notes, and cites the source of each claim. There is also an MCP server, so a company's AI agent can interview the clone, read my resume or check my fit for a role. I rebuilt the site in this form in September 2026. It runs on Next.js and Cloudflare Workers. The code is public on GitHub, and my private answers are not in it."
+  },
+  {
+    "id": "note:site:retrieval",
+    "topic": "ai",
+    "title": "curlycloud.dev: how the clone finds and checks its answers",
+    "body": "When you ask the clone on curlycloud.dev something, two searches run at once: a keyword search (BM25) and a vector search. Their rankings are merged with reciprocal rank fusion, and a reranker adds a third vote. The reranker doesn't get the last word, because it sometimes buried the best evidence. The model then answers from numbered sources only. The server removes any citation that points to a source that wasn't there. If the sources don't cover a question, the clone should say so and not guess. A set of test questions measures retrieval and checks that it refuses what it should."
+  },
+  {
+    "id": "note:site:d1",
+    "topic": "engineering",
+    "title": "curlycloud.dev: why there is no vector database",
+    "body": "The clone on curlycloud.dev has no vector database. The text, the keyword index and the vectors are all in Cloudflare D1, which is SQLite, and the similarity search is an exact comparison inside the Worker. The knowledge is small: the design is for a few hundred pieces of text, up to a few thousand. At that size an exact search is fast enough and never misses a neighbour, and there is one service less to run. I wrote down when that changes: above roughly 20,000 pieces, a vector index becomes the better choice."
+  },
+  {
+    "id": "note:site:privacy",
+    "topic": "ai",
+    "title": "curlycloud.dev: how the clone handles private material",
+    "body": "Private material for the clone on curlycloud.dev stays out of the public code, and answers are checked before visitors see them. The model works only from the sources it is given, and citations are verified on the server. Questions are logged without the visitor's IP address, only a hash that changes every day. The number of requests and the daily spend are limited."
+  },
+  {
+    "id": "note:builds:wish-cake",
+    "topic": "builds",
+    "title": "Wish Cake: a virtual birthday cake you blow out",
+    "body": "Wish Cake is a small personal project from 2026: you make a virtual birthday cake, share the link, and the other person blows into the microphone to put out the candles. There is no database, because the whole cake is packed into the link. That made one rule important: every link ever sent has to open the same cake forever. Old links are kept as tests that may never be changed, and new fields can only be optional. The cake is drawn in 3D in code, with a simpler drawing for phones that can't show it."
+  },
+  {
+    "id": "note:builds:playground",
+    "topic": "builds",
+    "title": "Playground: trying shadcn/ui components in the browser",
+    "body": "Playground is a developer tool I built under Create Club, for people who use shadcn/ui components. Normally you need a local project before you can try and change a component. In Playground you browse them, edit the code or the theme, see the result at once and copy it out. It is a static Next.js site, and the live editing runs in the browser with Sandpack. The code is public on GitHub."
+  },
+  {
+    "id": "note:builds:starter",
+    "topic": "builds",
+    "title": "cc-stack: a starter for new web apps",
+    "body": "cc-stack is a public starter template I made in 2026 from the set-up I kept repeating at Create Club. It has Next.js, TypeScript, Convex for the backend, Clerk for sign-in, Tailwind with shadcn/ui, PostHog for analytics, web push and an offline page, and it deploys to Cloudflare. A setup guide lists every account and command in order. The idea is to start on the product on the first day and not on the plumbing. It is on GitHub under an MIT licence."
+  },
+  {
+    "id": "note:builds:skills",
+    "topic": "ai",
+    "title": "Claude Code skills and an app built by an agent loop",
+    "body": "In May 2026 I published a set of skills for Claude Code on GitHub. They cover the way from an idea to a running app: an interview that ends in a product brief, screens, a build loop, reviews by a second agent, and rules for what an agent may do without a person. The rule I find most important is that a quality gate has to be a real step that can fail, not a sentence in a prompt. As a test, an expense tracker was built by such a loop in 34 iterations, with its features shipped through pull requests. That repository is public too."
+  },
+  {
+    "id": "note:builds:t3code",
+    "topic": "builds",
+    "title": "My fork of T3 Code, an open-source app for coding agents",
+    "body": "T3 Code is an open-source app for running AI coding agents. In summer 2026 I added features to my own public fork of it: carrying on by itself after a usage limit, a queue for messages sent while an agent is working, push notifications, and recovery after a crash. I retired most of them in October 2026. The fork now mainly carries its own desktop builds and update alerts, and takes in changes from the original project every day, with an agent that helps when a merge conflicts. Almost all of the code is the original project's. Mine is a thin layer on top, built with AI agents."
+  },
+  {
+    "id": "note:builds:penguin-mail",
+    "topic": "builds",
+    "title": "Penguin Mail: an email client sorted by intent",
+    "body": "Penguin Mail was a product I led and prototyped before Eddy: an email client that uses AI to sort by intent. The problem was that most mail programs treat every message the same, so people sort promotions, updates and real conversations by hand. In Penguin Mail you describe the inbox you want in plain language, and the system turns that into rules and classification prompts. I interviewed heavy email users first. I also kept the first version small: a web app for Gmail with one place to train it. I compared model providers on speed and planned what happens when the model fails. Built with Next.js, TypeScript and Google Gemini."
+  },
+  {
+    "id": "note:builds:ark",
+    "topic": "builds",
+    "title": "ARK Experience: a team-building game in downtown Toronto",
+    "body": "I co-founded ARK Experience, a team-building game played on foot in downtown Toronto. Teams wanted a shared experience that they would remember, not another tour. I designed the puzzle trail around fixed limits, about two hours and a walkable route, so that it could be run again and again. I also built the website and the booking side. We tested the difficulty of the clues in several rounds and changed the route after watching how long groups took. The product was the whole journey and not only the app: booking had to be easy, and the game itself had to be worth telling friends about."
+  },
+  {
+    "id": "note:builds:bridger",
+    "topic": "builds",
+    "title": "Bridger: image generation with a price that covers its cost",
+    "body": "Bridger was a web app for generating images of custom bridge designs with AI. General image tools had neither the right prompts nor a suitable price model for that. I took it from the idea to a live app with subscriptions. The part that mattered most was the price: each image costs money to generate, so I worked out the plans from the cost per image. I chose the image model, wrote prompt presets and improved them with early users. It was built with Next.js, Node.js, PostgreSQL and Stripe, with PostHog to see how people used it."
+  },
+  {
+    "id": "note:builds:stella",
+    "topic": "builds",
+    "title": "Stella 56",
+    "body": "Stella 56 is one of my projects: https://www.stella56diamonds.com"
+  },
+  {
+    "id": "note:career:path",
+    "topic": "origins",
+    "title": "From nuclear engineering to software",
+    "body": "I studied mechanical engineering with nuclear engineering at the University of Manchester, from 2016 to 2019. Then I went back to Mumbai and prepared for a graduate engineering exam. The pandemic changed that plan in 2020. I taught myself Python for data science and algorithmic trading, and joined a fintech start-up, Duit.io, as a software engineer. In 2021 I moved to Canada to study AI at Durham College. After that I worked at ARO, at Pinhous, at Create Club, a studio I co-founded, and since April 2026 at Eddy Solutions. In 2026 the two halves met: I built an AI assistant for Canadian nuclear regulations."
+  },
+  {
+    "id": "note:career:pinhous",
+    "topic": "failure",
+    "title": "What a start-up that didn't work out taught me",
+    "body": "Pinhous was a real-estate start-up in Toronto where I led product and cloud engineering in 2024 and early 2025. It didn't work out. We had a good technical base: an event-driven backend, web and mobile apps, and a pipeline that deployed in 2 minutes instead of 15. The lesson I took from it is that shipping an imperfect product beats perfecting one that never launches."
+  }
+]

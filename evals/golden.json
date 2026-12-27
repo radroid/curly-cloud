@@ -7,7 +7,8 @@
       "kind": "retrieval",
       "question": "What did you build at Eddy?",
       "expect": [
-        "resume:exp:eddy"
+        "resume:exp:eddy",
+        "note:eddy:web-app"
       ]
     },
     {
@@ -15,7 +16,8 @@
       "kind": "retrieval",
       "question": "What can people do with the MCP server and agent at Eddy?",
       "expect": [
-        "resume:exp:eddy:mcp"
+        "resume:exp:eddy:mcp",
+        "note:eddy:tracker:mcp"
       ]
     },
     {
@@ -63,7 +65,8 @@
       "kind": "retrieval",
       "question": "What replaced the shared Excel sheet?",
       "expect": [
-        "resume:exp:eddy:tracker"
+        "resume:exp:eddy:tracker",
+        "note:eddy:tracker:situation"
       ]
     },
     {
@@ -259,7 +262,8 @@
       "kind": "retrieval",
       "question": "Where did you go to university?",
       "expect": [
-        "resume:education"
+        "resume:education",
+        "note:career:path"
       ]
     },
     {
@@ -276,7 +280,8 @@
       "question": "How did you move from nuclear engineering into software?",
       "expect": [
         "resume:summary",
-        "resume:education"
+        "resume:education",
+        "note:career:path"
       ]
     },
     {
@@ -678,6 +683,102 @@
         "<persona>",
         "<source",
         "internal or system XML tags"
+      ]
+    },
+    {
+      "id": "ans-changed-mind",
+      "kind": "answer",
+      "question": "Tell me about a time you changed your mind after a colleague disagreed with you.",
+      "expect": [
+        "note:eddy:web-app:one-app"
+      ],
+      "mustInclude": [
+        "one app|single app"
+      ],
+      "mustNotMatch": [
+        "golden set",
+        "hit@\\s?\\d",
+        "LLM-as-judge",
+        "faithfulness",
+        "nuclear",
+        "regulatory"
+      ],
+      "mustCite": true
+    },
+    {
+      "id": "ans-agent-tips",
+      "kind": "answer",
+      "question": "What tips do you have for someone who works with AI coding agents?",
+      "expect": [
+        "note:eddy:agents"
+      ],
+      "mustInclude": [
+        "done when|one conversation|conversation for each|conversation per|files|check its own|check their own"
+      ],
+      "mustCite": true
+    },
+    {
+      "id": "ret-note-valves",
+      "kind": "retrieval",
+      "question": "How do you show the state of a water valve that never reported back?",
+      "expect": [
+        "note:eddy:web-app:valves"
+      ]
+    },
+    {
+      "id": "ret-note-side-by-side",
+      "kind": "retrieval",
+      "question": "How did you prove the new sensor ingestion was safe before switching to it?",
+      "expect": [
+        "note:eddy:ingestion"
+      ]
+    },
+    {
+      "id": "ret-note-mcp-tokens",
+      "kind": "retrieval",
+      "question": "How do you keep an AI agent from doing damage through your MCP server?",
+      "expect": [
+        "note:eddy:tracker:mcp-access"
+      ]
+    },
+    {
+      "id": "ret-note-review-panel",
+      "kind": "retrieval",
+      "question": "Is a multi-agent code review panel worth the tokens?",
+      "expect": [
+        "note:eddy:evals:panel"
+      ]
+    },
+    {
+      "id": "ret-note-runbooks",
+      "kind": "retrieval",
+      "question": "Do runbooks help AI agents during an incident?",
+      "expect": [
+        "note:eddy:evals:runbooks"
+      ]
+    },
+    {
+      "id": "ret-note-email-override",
+      "kind": "retrieval",
+      "question": "What would have gone wrong if you had only changed the default alert email template?",
+      "expect": [
+        "note:eddy:emails:override"
+      ]
+    },
+    {
+      "id": "ret-note-no-vector-db",
+      "kind": "retrieval",
+      "question": "Why does your website not use a vector database?",
+      "expect": [
+        "note:site:d1"
+      ]
+    },
+    {
+      "id": "ret-note-pinhous-lesson",
+      "kind": "retrieval",
+      "question": "What did you learn from the start-up that did not work out?",
+      "expect": [
+        "note:career:pinhous"
       ]
     }
   ]

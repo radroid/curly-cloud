@@ -369,7 +369,7 @@ function FitReport({ result: r, onReset }: { result: FitAssessment; onReset: () 
           Check another role
         </button>
       </div>
-      <p className="text-xs text-muted">AI-generated from my resume and my own interview answers. It can be wrong — I’m happy to talk it through.</p>
+      <p className="text-xs text-muted">AI-generated from my resume, my work notes and my own interview answers. It can be wrong — I’m happy to talk it through.</p>
     </div>
   )
 }

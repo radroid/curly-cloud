@@ -40,7 +40,7 @@ export function buildLlmsTxt(origin: string, limits: Limits): string {
 
   return `# ${RESUME.name}: AI Engineer
 
-> ${RESUME.name} is a ${RESUME.role}${current ? ` at ${current.company}` : ''} in ${RESUME.location}. In his words: "${RESUME.pitch}" This site is his interactive resume plus an AI clone of him that answers questions in his voice, grounded in his resume and his own interview answers, with citations. Agents can evaluate him for a role over MCP.
+> ${RESUME.name} is a ${RESUME.role}${current ? ` at ${current.company}` : ''} in ${RESUME.location}. In his words: "${RESUME.pitch}" This site is his interactive resume plus an AI clone of him that answers questions in his voice, grounded in his resume, his work notes and his own interview answers, with citations. Agents can evaluate him for a role over MCP.
 
 ## About Raj
 
@@ -110,8 +110,8 @@ Suggested flow: get_profile, then assess_fit with the full job description, then
 ## About the answers
 
 - ask_raj and assess_fit are answered by an AI clone of Raj, not by Raj. They are AI-generated.
-- The clone is grounded in his public resume and his own private interview answers. It cites numbered sources [n] and says when its sources do not cover something.
-- Public sources come with the resume section, a snippet and a link. Private sources are shown by label only; their text never leaves the server.
+- The clone is grounded in his public resume, his public work notes and his own private interview answers. It cites numbered sources [n] and says when its sources do not cover something.
+- Public sources come with a snippet and, for the resume, its section and a link. Private sources are shown by label only; their text never leaves the server.
 - Questions are logged, with emails and phone numbers redacted, to improve the clone.
 - Confirm anything important (hiring decisions, availability, compensation) with Raj at ${RESUME.email}.
 

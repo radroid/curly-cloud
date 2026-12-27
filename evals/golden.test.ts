@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { resumeSources } from '@/content/resume'
+import { workNoteSources } from '@/content/work-notes'
 import { EvalCaseSchema } from '@/lib/rag/eval'
 
 const golden = JSON.parse(readFileSync(join(process.cwd(), 'evals/golden.json'), 'utf8')) as { version: number; cases: unknown[] }
-const ids = resumeSources().map((s) => s.id)
+const ids = [...resumeSources(), ...workNoteSources()].map((s) => s.id)
 
 describe('evals/golden.json', () => {
   it('has valid, uniquely named cases covering every kind', () => {

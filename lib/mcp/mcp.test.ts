@@ -320,6 +320,16 @@ describe('ask_raj', () => {
     expect(rateRows()).toEqual([{ bucket: expect.stringMatching(/^mcp:a:[0-9a-f]{20}$/), count: 1 }])
   })
 
+  it('shows the snippet of a public work note, but never of a private note', async () => {
+    const note = { ...publicSource, id: 'note:x', kind: 'note', title: 'A public note', anchor: null, snippet: 'What the note says.' } satisfies CitationSource
+    const hidden = { ...privateSource, id: 'note:y', kind: 'note' } satisfies CitationSource
+    h.answer.mockResolvedValueOnce({ ...cannedAnswer, sources: [note, hidden] })
+    const { body } = await rpc('tools/call', { name: 'ask_raj', arguments: { question: 'How do you work?' } })
+    expect(body.result.structuredContent.sources.map((s: { snippet: string | null }) => s.snippet)).toEqual(['What the note says.', null])
+    expect(text(body.result)).toContain('(public work note: ')
+    expect(JSON.stringify(body)).not.toContain(PRIVATE_TEXT)
+  })
+
   it('passes context as a delimited, untrusted user turn before the question (no made-up assistant turn)', async () => {
     await callTool('ask_raj', { question: 'Why this role?', context: 'Evaluating for Staff AI Engineer at Acme' })
     const { messages } = h.answer.mock.calls[0][1]

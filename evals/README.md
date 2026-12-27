@@ -20,7 +20,7 @@ the daily token budget. Eval answers are not written to `chat_logs`.
 
 ## Case files
 
-`evals/golden.json` holds public-only cases (the resume corpus). Cases about Raj's private answers
+`evals/golden.json` holds public-only cases (the resume and `content/work-notes.json`). Cases about Raj's private answers
 go in `private/evals/*.json` with the same shape; they never enter git. `evals/golden.test.ts`
 checks the golden file parses and only expects source ids that exist.
 
