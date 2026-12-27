@@ -8,7 +8,7 @@ export function isLook(value: unknown): value is Look {
 
 /** A look's still picture. Bump the version when scripts/king-street/posters.mjs has taken new ones. */
 export function still(look: Look, time: 'day' | 'night'): string {
-  return `/scene/king-street-${look}-${time}.webp?v=1`
+  return `/scene/king-street-${look}-${time}.webp?v=2`
 }
 
 /**
