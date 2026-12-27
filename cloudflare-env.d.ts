@@ -9,6 +9,7 @@ interface __BaseEnv_CloudflareEnv {
 	RERANK_MODEL: "@cf/baai/bge-reranker-base";
 	ANTHROPIC_MODEL: "claude-opus-5";
 	WORKERS_AI_CHAT_MODEL: "@cf/meta/llama-4-scout-17b-16e-instruct";
+	WORKERS_AI_FIT_MODEL: "@cf/openai/gpt-oss-120b";
 	CHAT_PER_HOUR: "30";
 	CHAT_PER_DAY: "120";
 	FIT_PER_DAY: "10";
@@ -31,7 +32,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "EMBEDDING_MODEL" | "RERANK_MODEL" | "ANTHROPIC_MODEL" | "WORKERS_AI_CHAT_MODEL" | "CHAT_PER_HOUR" | "CHAT_PER_DAY" | "FIT_PER_DAY" | "FIT_GLOBAL_PER_DAY" | "MCP_ANON_PER_DAY" | "DAILY_TOKEN_BUDGET" | "MCP_REQUIRE_KEY" | "ADMIN_PASSWORD" | "ADMIN_TOKEN" | "SESSION_SECRET" | "SPOTIFY_CLIENT_ID" | "SPOTIFY_CLIENT_SECRET" | "SPOTIFY_REFRESH_TOKEN">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "EMBEDDING_MODEL" | "RERANK_MODEL" | "ANTHROPIC_MODEL" | "WORKERS_AI_CHAT_MODEL" | "WORKERS_AI_FIT_MODEL" | "CHAT_PER_HOUR" | "CHAT_PER_DAY" | "FIT_PER_DAY" | "FIT_GLOBAL_PER_DAY" | "MCP_ANON_PER_DAY" | "DAILY_TOKEN_BUDGET" | "MCP_REQUIRE_KEY" | "ADMIN_PASSWORD" | "ADMIN_TOKEN" | "SESSION_SECRET" | "SPOTIFY_CLIENT_ID" | "SPOTIFY_CLIENT_SECRET" | "SPOTIFY_REFRESH_TOKEN">> {}
 }
 
 // Begin runtime types

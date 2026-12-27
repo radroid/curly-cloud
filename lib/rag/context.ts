@@ -2,8 +2,9 @@
  * Turn retrieved chunks into numbered sources: one number per source (chunks of the same source
  * are merged), in rank order. Public sources carry a short snippet; private ones never do.
  */
+import { resumeSources } from '@/content/resume'
 import { stripHeader } from '@/lib/rag/chunk'
-import type { CitationSource, RetrievedChunk, Visibility } from '@/lib/rag/types'
+import type { CitationSource, RetrievedChunk, SourceInput, Visibility } from '@/lib/rag/types'
 
 export const SNIPPET_CHARS = 240
 const MAX_CHARS_PER_SOURCE = 2400
@@ -33,7 +34,28 @@ export function snippetSource(kind: CitationSource['kind'], text: string): strin
   return rest.trim() ? rest : text
 }
 
-export function buildContext(chunks: RetrievedChunk[], maxSources = 8): ContextSource[] {
+function numbered(n: number, id: string, source: Pick<SourceInput, 'kind' | 'visibility' | 'title' | 'topic' | 'anchor'>, text: string): ContextSource {
+  const isPublic = source.visibility === 'public'
+  const citation: CitationSource = {
+    n,
+    id,
+    kind: source.kind,
+    visibility: source.visibility,
+    title: source.title,
+    topic: source.topic ?? null,
+    anchor: isPublic ? (source.anchor ?? null) : null,
+    snippet: isPublic ? snippet(snippetSource(source.kind, text)) : null,
+  }
+  return { citation, text, visibility: source.visibility }
+}
+
+/** The whole public resume, numbered from 1. Small enough to give a fit check in full. */
+export function resumeContext(): ContextSource[] {
+  return resumeSources().map((s, i) => numbered(i + 1, s.id, s, s.body))
+}
+
+/** `after`: how many sources are already numbered ahead of these. */
+export function buildContext(chunks: RetrievedChunk[], maxSources = 8, after = 0): ContextSource[] {
   const bySource = new Map<string, { first: RetrievedChunk; pieces: { ord: number; text: string }[] }>()
   for (const c of chunks) {
     const ord = Number(c.chunkId.split('#').pop()) || 0
@@ -44,24 +66,12 @@ export function buildContext(chunks: RetrievedChunk[], maxSources = 8): ContextS
       bySource.set(c.sourceId, { first: c, pieces: [{ ord, text: stripHeader(c.text) }] })
     }
   }
-  let n = 0
-  return [...bySource.values()].map(({ first, pieces }) => {
+  return [...bySource.values()].map(({ first, pieces }, i) => {
     pieces.sort((a, b) => a.ord - b.ord)
     const text = pieces
       .map((p) => p.text)
       .join('\n…\n')
       .slice(0, MAX_CHARS_PER_SOURCE)
-    const isPublic = first.visibility === 'public'
-    const citation: CitationSource = {
-      n: ++n,
-      id: first.sourceId,
-      kind: first.kind,
-      visibility: first.visibility,
-      title: first.title,
-      topic: first.topic,
-      anchor: isPublic ? first.anchor : null,
-      snippet: isPublic ? snippet(snippetSource(first.kind, text)) : null,
-    }
-    return { citation, text, visibility: first.visibility }
+    return numbered(after + i + 1, first.sourceId, first, text)
   })
 }

@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { CitationSource, FitAssessment, FitDimension } from '@/lib/rag/types'
 import { RESUME } from '@/content/resume'
 import { topicLabel } from '@/content/topics'
+import { MAX_POSTING } from '@/lib/match/posting'
+import { requestFit } from '@/app/lib/request-fit'
 import { useMagnetic } from '@/app/lib/use-magnetic'
 import { SectionHeading } from './resume'
 import { useSite } from './site-context'
-
-const MAX_JD = 12000
 
 const VERDICT: Record<FitAssessment['overall']['verdict'], { label: string; tone: string }> = {
   strong: { label: 'Strong fit', tone: 'bg-forest text-paper' },
@@ -41,36 +41,13 @@ export function FitCheck() {
   const submit = async () => {
     if (!roleTitle.trim() || jd.trim().length < 40 || state.phase === 'loading') return
     setState({ phase: 'loading' })
-    try {
-      const res = await fetch('/api/fit', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          roleTitle: roleTitle.trim(),
-          jobDescription: jd.trim(),
-          company: company.trim() || null,
-          cultureNotes: culture.trim() || null,
-          channel: 'web',
-        }),
-      })
-      const data = (await res.json().catch(() => null)) as (FitAssessment & { error?: { code: string; message: string } }) | null
-      if (!res.ok || !data || data.error) {
-        const code = data?.error?.code
-        setState({
-          phase: 'error',
-          message:
-            code === 'rate_limited'
-              ? 'You’ve run a few of these today — the limit resets tomorrow. Or email me the role directly.'
-              : code === 'budget_exceeded'
-                ? 'The clone has used up today’s budget. Try again tomorrow, or email me the role.'
-                : (data?.error?.message ?? 'The fit check is unavailable right now. Email me the role and I’ll reply myself.'),
-        })
-        return
-      }
-      setState({ phase: 'done', result: data })
-    } catch {
-      setState({ phase: 'error', message: 'Couldn’t reach the fit check. Email me the role and I’ll reply myself.' })
-    }
+    const res = await requestFit({
+      roleTitle: roleTitle.trim(),
+      jobDescription: jd.trim(),
+      company: company.trim() || null,
+      cultureNotes: culture.trim() || null,
+    })
+    setState('fit' in res ? { phase: 'done', result: res.fit } : { phase: 'error', message: res.error })
   }
 
   useEffect(() => {
@@ -102,11 +79,11 @@ export function FitCheck() {
               className={`${input} h-12`}
             />
           </Field>
-          <Field label="Job description" hint={jd.length > MAX_JD - 1500 ? `${jd.length.toLocaleString()} / ${MAX_JD.toLocaleString()}` : undefined}>
+          <Field label="Job description" hint={jd.length > MAX_POSTING - 1500 ? `${jd.length.toLocaleString()} / ${MAX_POSTING.toLocaleString()}` : undefined}>
             <textarea
               value={jd}
               onChange={(e) => setJd(e.target.value)}
-              maxLength={MAX_JD}
+              maxLength={MAX_POSTING}
               required
               rows={5}
               placeholder="Paste the full description: responsibilities, requirements, nice-to-haves."

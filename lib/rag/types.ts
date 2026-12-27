@@ -3,6 +3,7 @@
  * (website, terminal, studio, MCP). Changing a shape here is a cross-stream change —
  * update CLONE-PLAN.md in the same commit.
  */
+import type { Match, RequirementStatus, Ways } from '@/lib/match/score'
 
 export type SourceKind = 'resume' | 'profile' | 'interview' | 'note' | 'correction'
 export type Visibility = 'public' | 'private'
@@ -109,6 +110,8 @@ export interface FitRequest {
   jobDescription: string
   company?: string | null
   cultureNotes?: string | null
+  /** Where the hiring team places itself on each way-of-working axis (content/match.ts). */
+  team?: Ways
   channel: Channel
   clientId: string
   keyId?: string | null
@@ -124,12 +127,25 @@ export interface FitDimension {
   evidence: number[]
 }
 
+/** One requirement from the job description, judged against the numbered sources. */
+export interface FitRequirement {
+  text: string
+  must: boolean
+  status: RequirementStatus
+  evidence: number[]
+  /** Why it isn't a clear yes; empty when it is. */
+  note: string
+}
+
 export interface FitAssessment {
   roleTitle: string
   company: string | null
   overall: { score: number; verdict: 'strong' | 'promising' | 'mixed' | 'weak'; summary: string }
   technical: FitDimension
   culture: FitDimension
+  requirements: FitRequirement[]
+  /** Worked out from `requirements` and `team` by lib/match, never by the model. */
+  match: Match | null
   /** Things Raj would want to know or clarify before going further. */
   questionsForRaj: string[]
   /** Requirements the clone had no evidence for, so a human should ask. */

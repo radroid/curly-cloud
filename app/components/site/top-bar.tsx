@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { NAV_SECTIONS, useActiveSection } from '@/app/lib/use-active-section'
+import { NAV_SECTIONS, type NavSection } from '@/app/lib/nav-sections'
+import { useActiveSection } from '@/app/lib/use-active-section'
 
 type Mode = 'website' | 'terminal'
 type Tone = 'light' | 'dark'
@@ -45,7 +46,7 @@ export function ModeSwitch({ active, tone = 'light' }: { active: Mode; tone?: To
         'terminal',
         '/terminal',
         <>
-          <span aria-hidden className="font-mono text-xs">
+          <span aria-hidden className="font-mono text-xs max-[359px]:hidden">
             &gt;_
           </span>
           Terminal
@@ -75,7 +76,7 @@ function useOverStage(): boolean {
  * C1. Fixed over the hero: dark and translucent on the stage, paper once the hero has scrolled
  * under it. Only colours change, so nothing below it moves.
  */
-export function TopBar() {
+export function TopBar({ sections = NAV_SECTIONS }: { sections?: NavSection[] }) {
   const stage = useOverStage()
   const current = useActiveSection()
   return (
@@ -90,7 +91,7 @@ export function TopBar() {
         Raj Dholakia
       </a>
       <nav aria-label="Sections" className="ml-auto hidden gap-1 lg:flex">
-        {NAV_SECTIONS.map((s, i) => {
+        {sections.map((s, i) => {
           const on = s.id === current
           return (
             <a

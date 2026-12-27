@@ -100,7 +100,7 @@ Raw JSON-RPC over HTTP:
 - get_resume(format = "markdown" | "json"): the full public resume.
 - list_topics(): topics the clone has knowledge about, with source counts.
 - ask_raj(question, context?): a first-person answer from the AI clone, with numbered citations and a source list.
-- assess_fit(role_title, job_description, company?, culture_notes?): overall verdict, technical and culture scores with strengths, gaps and evidence, unknowns, and questions for Raj.
+- assess_fit(role_title, job_description, company?, culture_notes?, team_style?): a match percentage with each requirement judged, overall verdict, technical and culture scores with strengths, gaps and evidence, unknowns, and questions for Raj.
 
 Resource: ${RESUME_URI} (text/markdown, the full resume).
 Prompt: evaluate_candidate(role_title, job_description?, company?): a step-by-step, evidence-based fit evaluation.

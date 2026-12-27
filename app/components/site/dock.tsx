@@ -3,7 +3,8 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import { RESUME } from '@/content/resume'
-import { NAV_SECTIONS, useActiveSection } from '@/app/lib/use-active-section'
+import { NAV_SECTIONS, type NavSection } from '@/app/lib/nav-sections'
+import { useActiveSection } from '@/app/lib/use-active-section'
 import { useLocalTime } from '@/app/lib/use-local-time'
 import { useSite } from './site-context'
 
@@ -11,14 +12,14 @@ import { useSite } from './site-context'
  * C18 Mobile dock: the current section, which opens the menu, and Ask Raj, which opens the sheet.
  * It slides away while either is open.
  */
-export function Dock() {
+export function Dock({ sections = NAV_SECTIONS }: { sections?: NavSection[] }) {
   const { sheetOpen, setSheetOpen } = useSite()
   const [menuOpen, setMenuOpen] = useState(false)
   const current = useActiveSection()
   const time = useLocalTime()
   const menuButton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
-  const index = Math.max(0, NAV_SECTIONS.findIndex((s) => s.id === current))
+  const index = Math.max(0, sections.findIndex((s) => s.id === current))
   const hidden = sheetOpen || menuOpen
 
   // The dock is inert while the menu is open, so focus goes back once it has re-rendered.
@@ -91,7 +92,7 @@ export function Dock() {
             [{index + 1}]
           </span>
           <span className="truncate">
-            {NAV_SECTIONS[index].label}
+            {sections[index].label}
             <span className="sr-only">, open the menu</span>
           </span>
           <svg aria-hidden viewBox="0 0 16 16" className="ml-auto size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
@@ -113,7 +114,7 @@ export function Dock() {
               <span className="absolute -inset-1/2 animate-spin bg-[conic-gradient(transparent_25%,var(--color-pine)_75%)] still:animate-none still:bg-pine" />
             </span>
             <span aria-hidden data-pulse className="absolute -inset-[3px] rounded-[15px] border-2 border-coral opacity-0" />
-            <Image data-nod src="/raj-avatar.webp" alt="" width={38} height={38} className="relative size-[38px] rounded-xl ring-1 ring-term-accent" />
+            <Image data-nod src="/mark.svg" alt="" width={38} height={38} className="relative size-[38px] rounded-xl ring-1 ring-term-accent" />
           </span>
           Ask Raj
         </button>
@@ -138,7 +139,7 @@ export function Dock() {
         ].join(' ')}
       >
         <nav aria-label="Sections">
-          {NAV_SECTIONS.map((s, i) => (
+          {sections.map((s, i) => (
             <a
               key={s.id}
               href={`#${s.id}`}
