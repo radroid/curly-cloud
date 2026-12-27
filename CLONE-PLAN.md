@@ -191,9 +191,12 @@ per-client fit bucket. `/api/chat` and `/api/fit` accept same-origin `applicatio
 - ~~Production~~ Deployed 2026-09-26: D1 `raj-clone` migrated, secrets set, resume seeded (40 sources), baseline persona built.
 - ~~Cloudflare Access~~ On since 2026-09-27 for `/studio*`, `/api/admin/*`, `/api/auth/*`. The CLI sends a service token (`CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET`).
 
-### Latest eval baseline (Workers AI, resume-only corpus, production worker, 2026-09-25)
-Retrieval (47 cases incl. answer-case expectations): hit@1 93.6%, hit@3 97.9%, hit@8 100%, MRR 0.961.
-Answers 11/11, refusal 10/10, injection 5/5. Re-run after each batch of answers: `bun run clone:eval`.
+### Latest eval baseline (Workers AI, resume and work notes, local D1, 2026-12-26)
+Retrieval (48 cases): 48/48 in the top 8, hit@1 83.3%, hit@3 97.9%, MRR 0.900.
+Each generated case three times: answers 40/45, refusal 48/51, injection 15/15. Failing every time:
+`ans-recent-work` (Llama 4 Scout mixes older work into "the last three months") and
+`story-agent-fde-motive` (no source says why, so it makes a reason up; needs Raj's answer).
+Re-run after each batch of answers: `bun run clone:eval`.
 
 ### Security review (2026-09-25)
 An adversarial review found output-guard and input-filter bypasses, per-field fit filtering, and IPv6 /
