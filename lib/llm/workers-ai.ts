@@ -204,13 +204,16 @@ export function createWorkersAiLlm(opts: { ai: AiRunner; model: string }): Llm {
     let lastIssue = 'no JSON found'
     // One attempt plus one repair retry that shows the model what failed.
     for (let attempt = 0; attempt < 2; attempt++) {
-      const result = (await ai.run(model, {
+      const running = ai.run(model, {
         messages,
         response_format: { type: 'json_schema', json_schema: jsonSchema },
         max_tokens: call.maxTokens ?? 2048,
         temperature: 0.2,
-      })) as { response?: unknown; usage?: unknown }
-      const raw = result?.response
+        ...(model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}),
+      })
+      const result = (await (call.signal ? Promise.race([running, aborted(call.signal)]) : running)) as { response?: unknown; choices?: { message?: { content?: unknown } }[]; usage?: unknown }
+      // Older models answer in `response`, gpt-oss in the OpenAI shape.
+      const raw = result?.response ?? result?.choices?.[0]?.message?.content
       const u = usageFrom(result?.usage) ?? estimateUsage(messages, typeof raw === 'string' ? raw : JSON.stringify(raw ?? ''))
       usage = { tokensIn: usage.tokensIn + u.tokensIn, tokensOut: usage.tokensOut + u.tokensOut }
       lastRaw = raw
@@ -233,6 +236,15 @@ export function createWorkersAiLlm(opts: { ai: AiRunner; model: string }): Llm {
   }
 
   return { provider: 'workers-ai', model, streamText, generateText, generateJson }
+}
+
+/** Rejects when the signal fires. The call itself may run on: the local proxy for the binding can't cancel one. */
+function aborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    const stop = (): void => reject(new LlmError('unavailable', 'Workers AI took too long.', { cause: signal.reason }))
+    if (signal.aborted) stop()
+    else signal.addEventListener('abort', stop, { once: true })
+  })
 }
 
 function responseText(result: unknown): string {

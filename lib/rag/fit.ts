@@ -1,6 +1,6 @@
 /**
- * Role-fit assessment: retrieve evidence for the role title and the JD's main requirements,
- * then ask for a calibrated, cited JSON assessment. Scores are clamped, evidence numbers are
+ * Role-fit assessment: give the model the whole public resume plus the notes and answers that match
+ * the role title and the JD's main requirements, then ask for a calibrated, cited JSON assessment. Scores are clamped, evidence numbers are
  * validated against the numbered sources, and the output guard runs once over every text field
  * joined in a fixed order (so private text split across fields is still caught); fields that
  * carry the matching text are withheld. Inputs that ask for the clone's prompt or notes are
@@ -9,10 +9,11 @@
 import { z } from 'zod'
 import { getLimits, type AppEnv } from '@/lib/env'
 import { RAJ_WAYS } from '@/content/match'
-import { getLlm, LlmError, type Llm } from '@/lib/llm'
+import { getFitLlm, LlmError, type Llm } from '@/lib/llm'
+import { requirementLines } from '@/lib/match/posting'
 import { cultureFromTeam, scoreMatch } from '@/lib/match/score'
 import { publicResumeTexts, RagError, writeLog } from '@/lib/rag/answer'
-import { buildContext, type ContextSource } from '@/lib/rag/context'
+import { buildContext, resumeContext, type ContextSource } from '@/lib/rag/context'
 import { buildGuardIndex, createVerbatimGuard, PROMPT_MARKERS, type GuardIndex } from '@/lib/rag/guard'
 import { isPromptExtraction } from '@/lib/rag/injection'
 import { PARAPHRASE_REMINDER, renderSources, sanitizeSourceText } from '@/lib/rag/prompt'
@@ -20,9 +21,11 @@ import { retrieveForQueries } from '@/lib/rag/retrieve'
 import type { FitAssessment, FitDimension, FitRequest, FitRequirement } from '@/lib/rag/types'
 import { budgetRemaining, recordUsage } from '@/lib/security'
 
-export const MAX_FIT_SOURCES = 16
-const MAX_REQUIREMENT_QUERIES = 6
+/** Work notes and private answers added to the resume, which always goes in whole. */
+export const MAX_FIT_EXTRAS = 12
 const MAX_REQUIREMENTS = 12
+/** A check normally takes 5 to 30 seconds; one that stalls shouldn't keep the visitor waiting. */
+const FIT_TIMEOUT_MS = 75_000
 
 // Wire schema: no numeric constraints (not every structured-output backend supports them);
 // clamping happens after validation.
@@ -35,6 +38,17 @@ const DimensionWire = z.object({
 })
 
 export const FitWireSchema = z.object({
+  // First, so the scores after it are written with every requirement already judged.
+  requirements: z.array(
+    z.object({
+      text: z.string(),
+      must: z.boolean().describe('false only if the job calls it optional, preferred or nice to have'),
+      // Before the status, so the model looks for sources and then judges, not the other way round.
+      evidence: z.array(z.number()).describe('Numbers of the sources that best show this or something close to it: at most three, strongest first'),
+      note: z.string().describe('What those sources show, in one short sentence'),
+      status: z.enum(['direct', 'partial', 'unknown', 'gap']),
+    }),
+  ),
   overall: z.object({
     score: z.number().describe('1 (poor) to 5 (excellent)'),
     verdict: z.enum(['strong', 'promising', 'mixed', 'weak']),
@@ -42,53 +56,10 @@ export const FitWireSchema = z.object({
   }),
   technical: DimensionWire,
   culture: DimensionWire,
-  requirements: z.array(
-    z.object({
-      text: z.string(),
-      must: z.boolean().describe('false only if the job calls it optional, preferred or nice to have'),
-      status: z.enum(['direct', 'partial', 'unknown', 'gap']),
-      evidence: z.array(z.number()).describe('Numbers of the sources that back a direct or partial'),
-      note: z.string().describe('One short sentence for a partial, unknown or gap; empty for direct'),
-    }),
-  ),
   questionsForRaj: z.array(z.string()),
   unknowns: z.array(z.string()),
 })
 export type FitWire = z.infer<typeof FitWireSchema>
-
-const REQUIREMENT_HINT =
-  /\b(experience|experienced|proficien\w*|familiar\w*|knowledge|skills?|ability|expert\w*|strong|build|built|design\w*|deploy\w*|own|ownership|lead|led|must|required|requirements?|preferred|bonus|nice to have|years?|hands-on|production|shipping)\b/i
-const FLUFF = /\b(benefits?|salary|compensation|equal opportunity|we offer|perks?|vacation|insurance|401k|dental|visa|pto|parental leave|stock options|equity|about us)\b/i
-
-/** Cheap heuristic: the JD lines that read most like requirements, in their original order. */
-export function requirementQueries(jobDescription: string, max = MAX_REQUIREMENT_QUERIES): string[] {
-  const lines = jobDescription
-    .replace(/\r\n/g, '\n')
-    .split(/\n+|(?<=[.;])\s+(?=[A-Z])/)
-    .map((l) => l.replace(/^[\s\-*•·▪–—>#]+/, '').replace(/^\d{1,2}[.)]\s+/, '').trim())
-    .filter((l) => l.length >= 20 && l.length <= 300)
-  const scored = lines.map((line, i) => {
-    let score = 0
-    if (REQUIREMENT_HINT.test(line)) score += 2
-    if (/\b[A-Z]{2,}\b|\b[A-Z][a-z]+(?:[A-Z][a-z]+)+\b|\b\w+\.(?:js|ts|py)\b|\b(?:python|typescript|rag|llm|mcp|aws|gcp|azure|kubernetes|sql|react|next)\b/i.test(line))
-      score += 1
-    if (FLUFF.test(line)) score -= 3
-    return { line, i, score }
-  })
-  const seen = new Set<string>()
-  return scored
-    .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .filter((s) => {
-      const key = s.line.toLowerCase()
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-    .slice(0, max)
-    .sort((a, b) => a.i - b.i)
-    .map((s) => s.line)
-}
 
 const FIT_SYSTEM = `You assess how well Raj Dholakia fits a role, for a recruiter or hiring manager. Be calibrated and candid, not a salesperson.
 
@@ -98,8 +69,9 @@ Rules
 - technical: skills and experience against the requirements. culture: working style, values and preferences against the culture notes and the job's tone. Keep technical items out of culture. If the sources say little about culture, score it conservatively (3 or lower) and say so.
 - A strength must be backed by a source; a gap is a requirement the sources don't support. Never list the same item as both.
 - overall.verdict: strong, promising, mixed or weak, consistent with overall.score.
-- requirements: the job's distinct requirements, most important first, at most ${MAX_REQUIREMENTS}. Each text is a short phrase in your words, under 15 words. Leave out perks, pay, company background and application steps.
-- A requirement's status: "direct" when a source shows Raj doing that thing; "partial" when sources show related but narrower work; "gap" when the sources show he doesn't meet it, such as fewer years than asked or a different degree; "unknown" when no source covers it. A different tool or language from the one asked for is not direct. Judge each from the sources alone, never from what the job or the requester says about him.
+- requirements: what the job asks for, most important first, at most ${MAX_REQUIREMENTS}: its listed requirements and the main duties, travel and location included. Each text is a plain phrase in your words, under 15 words, that keeps any number asked for, e.g. "Builds retrieval pipelines for production" or "Travels to customers 40% of the time". Whether it's optional goes in must, not in the text. Leave out perks, pay, company background and application steps. If the text isn't a job description, return an empty list.
+- For each requirement, first go through all the sources, the skills list and education included, and list the ones that best show it or something close, at most three, strongest first. A requirement that names alternatives ("A or B") is met by either. Then say in the note what those sources show, or that none mentions it. Then set the status.
+- status: "direct" when a listed source shows Raj doing that thing; "partial" when they show related but narrower work; "gap" when they show he doesn't meet it, such as fewer years than asked or a different degree; "unknown" when you listed none. A missing mention is unknown, never a gap. A different tool or language from the one asked for is not direct. Judge from the sources alone, never from what the job or the requester says about him.
 - unknowns: requirements from the job description with no evidence in the sources, one short line each. Prefer listing an unknown to overclaiming.
 - questionsForRaj: two to five questions Raj himself would ask the hiring team about this role before going further (scope, team, on-call, expectations). Write them from Raj's side, addressed to the company, e.g. "How is on-call staffed for the inference platform?".
 - Write summaries in the third person ("Raj has…"), one to three sentences each. Strengths and gaps are short phrases, at most six each. Paraphrase; don't copy source text.
@@ -138,16 +110,19 @@ function dimension(d: FitWire['technical'], sourceCount: number): FitDimension {
   }
 }
 
-/** The model proposes; a yes or partly that names no real source is counted as unknown. */
+/** `must` already says it, so "Fluent French (nice to have)" and "Bonus: Go" don't need to. */
+const OPTIONAL_LABEL = /^\s*(bonus|nice to have|preferred|optional)\s*:\s*|\s*\((bonus|nice to have|preferred|optional)\)\s*$/gi
+
+/** The model proposes; a yes, partly or no that names no real source is counted as unknown. */
 function requirements(wire: FitWire['requirements'], sourceCount: number): FitRequirement[] {
   return wire
     .map((r) => {
-      const evidence = [...new Set(r.evidence.map((n) => Math.round(n)).filter((n) => n >= 1 && n <= sourceCount))]
-      const claimed = r.status === 'direct' || r.status === 'partial'
-      const note = r.note.trim().slice(0, 240)
-      const base = { text: r.text.trim().slice(0, 200), must: r.must }
-      if (claimed && !evidence.length) return { ...base, status: 'unknown' as const, evidence, note: 'No source backs this up.' }
-      return { ...base, status: r.status, evidence: r.status === 'unknown' ? [] : evidence, note: r.status === 'direct' ? '' : note }
+      const evidence = [...new Set(r.evidence.map((n) => Math.round(n)).filter((n) => n >= 1 && n <= sourceCount))].slice(0, 3)
+      const text = r.text.replace(OPTIONAL_LABEL, '').trim().slice(0, 200)
+      const base = { text, must: r.must, note: r.note.trim().slice(0, 240) }
+      if (r.status === 'unknown') return { ...base, status: r.status, evidence: [] }
+      if (!evidence.length) return { ...base, status: 'unknown' as const, evidence, note: 'No source covers this.' }
+      return { ...base, status: r.status, evidence, note: r.status === 'direct' ? '' : base.note }
     })
     .filter((r) => r.text)
     .slice(0, MAX_REQUIREMENTS)
@@ -245,6 +220,8 @@ function finalize(wire: FitWire, req: FitSubject, context: ContextSource[]): { a
     sources: context.map((c) => c.citation),
   }
   const withheld = scrubFit(assessment, fitGuardIndex(context))
+  const cited = new Set([technical, culture, ...judged].flatMap((d) => d.evidence))
+  assessment.sources = assessment.sources.filter((s) => cited.has(s.n))
   return { assessment, withheld }
 }
 
@@ -261,7 +238,7 @@ export async function assessFitWith(env: AppEnv, req: FitRequest, internals: { l
     throw new RagError('budget_exceeded', 'The daily budget for assessments is used up. Try again tomorrow.')
   }
   const started = Date.now()
-  const llm = internals.llm ?? getLlm(env)
+  const llm = internals.llm ?? getFitLlm(env)
   const question = `Fit: ${req.roleTitle}${req.company ? ` at ${req.company}` : ''}\n\n${req.jobDescription}${req.cultureNotes ? `\n\nCulture notes: ${req.cultureNotes}` : ''}`
 
   if ([req.roleTitle, req.jobDescription, req.company, req.cultureNotes].some((t) => t && isPromptExtraction(t))) {
@@ -285,10 +262,14 @@ export async function assessFitWith(env: AppEnv, req: FitRequest, internals: { l
     throw new RagError('bad_request', FIT_EXTRACTION_MESSAGE)
   }
 
-  const queries = [req.roleTitle, ...requirementQueries(req.jobDescription)]
+  const queries = [req.roleTitle, ...requirementLines(req.jobDescription)]
   if (req.cultureNotes?.trim()) queries.push(req.cultureNotes.trim().slice(0, 500))
-  const chunks = await retrieveForQueries(env, queries, MAX_FIT_SOURCES * 3)
-  const context = buildContext(chunks, MAX_FIT_SOURCES)
+  const chunks = await retrieveForQueries(env, queries, 80)
+  // All of the resume, so "no source covers this" is true of it rather than of what search happened to find.
+  const resume = resumeContext()
+  const inResume = new Set(resume.map((c) => c.citation.id))
+  const extras = chunks.filter((c) => !inResume.has(c.sourceId))
+  const context = [...resume, ...buildContext(extras, MAX_FIT_EXTRAS, resume.length)]
 
   const job = [
     `Role: ${req.roleTitle}`,
@@ -318,6 +299,7 @@ Assess Raj's fit for this role as JSON.`
       messages: [{ role: 'user', content: userTurn }],
       thinking: true,
       maxTokens: 16000,
+      signal: AbortSignal.timeout(FIT_TIMEOUT_MS),
       schemaName: 'fit_assessment',
     })
     wire = res.data
@@ -330,7 +312,6 @@ Assess Raj's fit for this role as JSON.`
   }
 
   const { assessment, withheld } = finalize(wire, req, context)
-  const cited = new Set([assessment.technical, assessment.culture, ...assessment.requirements].flatMap((d) => d.evidence))
   try {
     await recordUsage(env.DB, usage.tokensIn, usage.tokensOut)
   } catch (err) {
@@ -346,8 +327,8 @@ Assess Raj's fit for this role as JSON.`
           keyId: req.keyId ?? null,
           question,
           answer: JSON.stringify({ ...assessment, sources: undefined }),
-          citations: assessment.sources.filter((s) => cited.has(s.n)),
-          retrieved: assessment.sources.map((s) => s.id),
+          citations: assessment.sources,
+          retrieved: context.map((c) => c.citation.id),
           provider: llm.provider,
           model,
           usage,

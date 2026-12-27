@@ -13,6 +13,7 @@ type LlmEnv = Pick<AppEnv, 'AI' | 'ANTHROPIC_API_KEY' | 'ANTHROPIC_MODEL' | 'WOR
 
 const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5'
 const DEFAULT_WORKERS_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct'
+const DEFAULT_WORKERS_FIT_MODEL = '@cf/openai/gpt-oss-120b'
 export const DEFAULT_EMBEDDING_MODEL = '@cf/baai/bge-m3'
 export const DEFAULT_RERANK_MODEL = '@cf/baai/bge-reranker-base'
 
@@ -28,6 +29,15 @@ export function getLlm(env: LlmEnv, overrides: { anthropicClient?: AnthropicClie
     return cached.llm
   }
   return createWorkersAiLlm({ ai: asAiRunner(env.AI), model: env.WORKERS_AI_CHAT_MODEL || DEFAULT_WORKERS_MODEL })
+}
+
+/**
+ * The model that judges a job description. On Workers AI it's a stronger one than chat uses: Scout
+ * credited Raj with things his sources don't say, such as a computer science degree.
+ */
+export function getFitLlm(env: LlmEnv & Pick<AppEnv, 'WORKERS_AI_FIT_MODEL'>): Llm {
+  if (env.ANTHROPIC_API_KEY) return getLlm(env)
+  return createWorkersAiLlm({ ai: asAiRunner(env.AI), model: env.WORKERS_AI_FIT_MODEL || DEFAULT_WORKERS_FIT_MODEL })
 }
 
 export function embeddingModel(env: Pick<AppEnv, 'EMBEDDING_MODEL'>): string {

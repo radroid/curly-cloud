@@ -19,10 +19,7 @@ export const AXES = [
 
 export type AxisId = (typeof AXES)[number]['id']
 
-/**
- * Raj's ideal, chosen by him on 2026-12-27. Only he changes these. An axis he hasn't answered
- * (pace) stays out: the page says so and the score skips it.
- */
+/** Raj's ideal, chosen by him on 2026-12-27. Only he changes these. He hasn't answered pace yet. */
 export const RAJ_WAYS: Partial<Record<AxisId, Step>> = {
   direction: 5,
   disagreement: 4,
@@ -32,6 +29,9 @@ export const RAJ_WAYS: Partial<Record<AxisId, Step>> = {
   place: 1,
   'ai-use': 4,
 }
+
+/** The ways of working Raj has answered. Nobody is asked about the others: they couldn't count. */
+export const SCORED_AXES = AXES.filter((a) => RAJ_WAYS[a.id] !== undefined)
 
 export interface RoleRequirement {
   text: string

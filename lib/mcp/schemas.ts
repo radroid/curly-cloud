@@ -3,7 +3,7 @@
  * agents see in tools/list and validates tool input and `structuredContent` against them.
  */
 import { z } from 'zod'
-import { AXES } from '@/content/match'
+import { SCORED_AXES } from '@/content/match'
 import type { Limits } from '@/lib/env'
 
 const SOURCE_KINDS = ['resume', 'profile', 'interview', 'note', 'correction'] as const
@@ -35,7 +35,7 @@ const step = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.
 
 /** Strict, so a misspelled axis is an error the agent can fix rather than an answer quietly dropped. */
 const teamStyle = z.strictObject(
-  Object.fromEntries(AXES.map((a) => [a.id, step.optional().describe(`${a.label}: 1 = ${a.low}, 5 = ${a.high}.`)])),
+  Object.fromEntries(SCORED_AXES.map((a) => [a.id, step.optional().describe(`${a.label}: 1 = ${a.low}, 5 = ${a.high}.`)])),
 )
 
 export function fitInput(limits: Pick<Limits, 'maxJobDescriptionChars'>) {

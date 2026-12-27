@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { FALLBACK_BETA, createAnthropicLlm, type AnthropicClientLike } from '@/lib/llm/anthropic'
 import { createFakeAi } from '@/lib/llm/fake'
 import { getLlm, LlmError, type LlmStreamEvent } from '@/lib/llm'
-import { createWorkersAiLlm, embedTexts, parseWorkersAiFrame, parseWorkersAiSse, rerankTexts } from '@/lib/llm/workers-ai'
+import { createWorkersAiLlm, embedTexts, parseWorkersAiFrame, parseWorkersAiSse, rerankTexts, type AiRunner } from '@/lib/llm/workers-ai'
 
 function streamOf(parts: string[]): ReadableStream<Uint8Array> {
   const enc = new TextEncoder()
@@ -88,6 +88,25 @@ describe('Workers AI JSON mode', () => {
     expect(Object.keys(format.json_schema.properties)).toEqual(['score', 'reason'])
     const repair = ai.calls[1].inputs.messages as { role: string; content: string }[]
     expect(repair.at(-1)?.content).toMatch(/did not match the required JSON schema/)
+  })
+
+  it('reads the OpenAI reply shape gpt-oss uses, at low reasoning effort', async () => {
+    const calls: Record<string, unknown>[] = []
+    const ai: AiRunner = {
+      run: async (_model, inputs) => {
+        calls.push(inputs)
+        return { choices: [{ message: { content: '{"score": 3, "reason": "ok"}' } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }
+      },
+    }
+    const res = await createWorkersAiLlm({ ai, model: '@cf/openai/gpt-oss-120b' }).generateJson(Schema, { system: 's', messages: [{ role: 'user', content: 'q' }] })
+    expect(res.data).toEqual({ score: 3, reason: 'ok' })
+    expect(calls[0].reasoning_effort).toBe('low')
+  })
+
+  it('stops waiting for JSON when the signal fires', async () => {
+    const ai: AiRunner = { run: () => new Promise(() => undefined) }
+    const call = createWorkersAiLlm({ ai, model: 'm' }).generateJson(Schema, { system: 's', messages: [{ role: 'user', content: 'q' }], signal: AbortSignal.timeout(5) })
+    await expect(call).rejects.toMatchObject({ code: 'unavailable' })
   })
 
   it('gives up after one repair', async () => {

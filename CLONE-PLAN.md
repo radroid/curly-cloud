@@ -18,6 +18,7 @@
 | D7 | Ingest pipeline + repo skill so an agent can load exported answers | `scripts/clone.ts`, `.claude/skills/ingest-answers` |
 | D8 | Evals: retrieval hit@k/MRR, answer faithfulness, refusal probes | `evals/`, `bun run clone:eval` |
 | D9 | The 1984 Mac desktop preserved at `/mac` | `app/mac` |
+| D10 | "How well do we match?": the resume site around a match percentage, not indexed until it replaces `/` | `/resume`, `lib/match`, `content/match.ts` |
 
 ## 2. Privacy model (non-negotiable)
 
@@ -48,7 +49,7 @@
 | Vectors | Float32 BLOBs in D1, exact cosine in the Worker, cached per isolate by `corpus_version` | Corpus is hundreds to low thousands of chunks; exact search beats ANN at this size. Vectorize is the upgrade path past ~20k chunks |
 | Embeddings | Workers AI `@cf/baai/bge-m3` (1024-d) | No extra key; probed and working |
 | Rerank | Workers AI `@cf/baai/bge-reranker-base` | Probed and working; optional stage |
-| Generation | Anthropic `claude-opus-5` when `ANTHROPIC_API_KEY` is set (server-side refusal fallbacks on); otherwise Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` | Claude for voice quality; Workers AI so everything runs with zero keys |
+| Generation | Anthropic `claude-opus-5` when `ANTHROPIC_API_KEY` is set (server-side refusal fallbacks on); otherwise Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct`, and `@cf/openai/gpt-oss-120b` for fit checks | Claude for voice quality; Workers AI so everything runs with zero keys |
 | Citations | Numbered `[n]` markers against numbered sources, validated server-side | Provider-agnostic, streams cleanly |
 | MCP | `@modelcontextprotocol/sdk` `WebStandardStreamableHTTPServerTransport`, stateless, JSON responses | Official SDK, Workers-compatible |
 | Auth (studio) | Passphrase → HMAC-signed HttpOnly cookie; `ADMIN_TOKEN` bearer for CLI | Single owner; no external IdP needed. Cloudflare Access on top in prod (CLI uses a service token) |
@@ -109,11 +110,12 @@ Prompt `evaluate_candidate`. Server `instructions` explain that answers come fro
 are AI-generated, and cite sources.
 
 ### 4.5 The match score
-The model only judges each requirement (`direct`, `partial`, `unknown`, `gap`) and names its sources; a
-yes with no real source is counted as `unknown`. `lib/match/score.ts` turns that into a percentage, the
-same way for the website, the terminal and `assess_fit`. Culture is distance from `RAJ_WAYS`
-(`content/match.ts`), and is left out below four axes. Unknowns count as zero now and are shown as what
-the score could become.
+The model gets the whole public resume plus the closest notes and answers, so "unknown" means the resume
+doesn't say, not that search missed it. It only judges each requirement (`direct`, `partial`, `unknown`,
+`gap`) and names its sources; a yes with no real source is counted as `unknown`. `lib/match/score.ts`
+turns that into a percentage, the same way for the website, the terminal and `assess_fit`. Culture is
+distance from `RAJ_WAYS` (`content/match.ts`), and is left out below four axes. Unknowns count as zero now
+and are shown as what the score could become.
 
 ## 5. Module ownership (parallel build)
 

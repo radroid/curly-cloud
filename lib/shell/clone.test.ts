@@ -203,7 +203,7 @@ const ASSESSMENT: FitAssessment = {
   culture: { score: 3, summary: 'Likes ownership.', strengths: ['Leads teams'], gaps: [], evidence: [] },
   requirements: [
     { text: 'Build MCP servers', must: true, status: 'direct', evidence: [1], note: '' },
-    { text: 'Kubernetes', must: false, status: 'unknown', evidence: [], note: 'No source backs this up.' },
+    { text: 'Kubernetes', must: false, status: 'unknown', evidence: [], note: 'No source covers this.' },
   ],
   match: { overall: 67, could: 100, work: 67, culture: null, axes: 0, band: 'partial' },
   questionsForRaj: ['Remote or hybrid?'],

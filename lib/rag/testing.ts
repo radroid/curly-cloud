@@ -19,6 +19,7 @@ export function createTestEnv(ai: FakeAiOptions = {}, vars: Record<string, strin
     RERANK_MODEL: '@cf/baai/bge-reranker-base',
     ANTHROPIC_MODEL: 'claude-opus-5',
     WORKERS_AI_CHAT_MODEL: '@cf/meta/llama-4-scout-17b-16e-instruct',
+    WORKERS_AI_FIT_MODEL: '@cf/openai/gpt-oss-120b',
     CHAT_PER_HOUR: '30',
     CHAT_PER_DAY: '120',
     FIT_PER_DAY: '10',
