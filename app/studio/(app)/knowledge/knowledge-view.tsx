@@ -27,7 +27,7 @@ import type { ImportResult, IngestResult, Page, SourceKind, SourceRecord } from 
 
 const PAGE_SIZE = SOURCES_PAGE_SIZE
 
-type Panel = { type: 'source'; id: string } | { type: 'new' } | { type: 'import' } | null
+type Panel = { type: 'source'; id: string } | { type: 'new' } | { type: 'import' } | { type: 'public' } | null
 
 interface Initial {
   kind: SourceKind | ''
@@ -35,7 +35,7 @@ interface Initial {
   q: string
   page: number
   open: string | null
-  panel: 'new' | 'import' | null
+  panel: 'new' | 'import' | 'public' | null
 }
 
 export function KnowledgeView({ initial, initialData }: { initial: Initial; initialData?: Page<SourceRecord> }) {
@@ -97,6 +97,9 @@ export function KnowledgeView({ initial, initialData }: { initial: Initial; init
         description="Every source it can retrieve: the public resume, your interview answers, notes and corrections. Private text stays here."
         actions={
           <>
+            <button type="button" className={btn.secondary} onClick={() => setPanel({ type: 'public' })}>
+              Load public notes
+            </button>
             <button type="button" className={btn.secondary} onClick={() => setPanel({ type: 'import' })}>
               Import answers
             </button>
@@ -219,7 +222,7 @@ export function KnowledgeView({ initial, initialData }: { initial: Initial; init
           </ul>
         ) : !error ? (
           <Empty>
-            {filtered ? 'Nothing matches these filters.' : 'The knowledge base is empty. Seed the resume (bun run clone:seed), then import your interview answers.'}
+            {filtered ? 'Nothing matches these filters.' : 'The knowledge base is empty. Load the public notes, then import your interview answers.'}
           </Empty>
         ) : null}
         {total > 0 ? (
@@ -269,6 +272,10 @@ export function KnowledgeView({ initial, initialData }: { initial: Initial; init
 
       <Drawer open={panel?.type === 'import'} onClose={close} title="Import interview answers" eyebrow={<Eyebrow>Knowledge · import</Eyebrow>}>
         <ImportPanel onImported={refresh} />
+      </Drawer>
+
+      <Drawer open={panel?.type === 'public'} onClose={close} title="Load public notes" eyebrow={<Eyebrow>Knowledge · public</Eyebrow>}>
+        <PublicPanel onLoaded={refresh} />
       </Drawer>
     </>
   )
@@ -594,6 +601,61 @@ function IngestSummary({ result, answers }: { result: IngestResult; answers?: nu
           </ul>
         </Notice>
       ) : null}
+    </div>
+  )
+}
+
+function PublicPanel({ onLoaded }: { onLoaded: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<IngestResult | null>(null)
+  const [error, setError] = useState<ApiFailure | null>(null)
+
+  async function load() {
+    setBusy(true)
+    setError(null)
+    setResult(null)
+    const res = await studio.loadPublic()
+    setBusy(false)
+    if (res.ok) {
+      setResult(res.data)
+      onLoaded()
+    } else setError(res)
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm leading-relaxed text-muted">
+        Teaches the clone the resume and work notes this version of the site ships with. It may quote them to visitors word for word.
+      </p>
+      <p className="text-sm leading-relaxed text-muted">
+        It replaces the copies loaded before, so an edit made to one of them here is lost, and one taken out of the site is deleted. Your interview answers, private notes and corrections don’t change.
+      </p>
+
+      {error ? (
+        <Notice tone="error" title="Couldn’t load the public notes">
+          {error.message}
+        </Notice>
+      ) : null}
+      {result ? (
+        <div className="space-y-2">
+          <Notice tone={result.errors.length ? 'warn' : 'ok'} title={result.errors.length ? 'Loaded, with problems' : 'Loaded'}>
+            {fmtNum(result.upserted)} new or changed, {fmtNum(result.unchanged)} unchanged, {fmtNum(result.deleted)} deleted.
+          </Notice>
+          {result.errors.length ? <IngestSummary result={result} /> : null}
+        </div>
+      ) : null}
+
+      <div className="flex justify-end border-t border-rule pt-4">
+        <button type="button" className={btn.primary} disabled={busy} onClick={load}>
+          {busy ? (
+            <>
+              <Spinner /> Loading…
+            </>
+          ) : (
+            'Load public notes'
+          )}
+        </button>
+      </div>
     </div>
   )
 }

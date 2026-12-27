@@ -130,7 +130,9 @@ const notUsed = (name: string) => async (): Promise<never> => {
 export const answerStream = notUsed('answerStream')
 export const answer = notUsed('answer')
 export const assessFit = notUsed('assessFit')
-export const seedPublicSources = notUsed('seedPublicSources')
+export async function seedPublicSources(env: AppEnv): Promise<IngestResult> {
+  return ingestSources(env, [{ id: 'note:public', kind: 'note', visibility: 'public', title: 'A public note', body: 'Some text', topic: 'notes' }])
+}
 export const retrieve = notUsed('retrieve')
 export const listTopics = notUsed('listTopics')
 export const getPersona = notUsed('getPersona')

@@ -6,7 +6,7 @@
  * with a message fit to show. `missing` marks routes that don't exist in this build yet
  * (Next's HTML 404), as opposed to a JSON 404 for an unknown record.
  */
-import type { SourceKind, SourceRecord } from '@/lib/rag/types'
+import type { IngestResult, SourceKind, SourceRecord } from '@/lib/rag/types'
 import type {
   Answer,
   Channel,
@@ -136,6 +136,7 @@ export const studio = {
   },
 
   // Routes owned by other streams; the UI handles `missing` until they merge.
+  loadPublic: () => api<IngestResult>('/api/admin/seed', { method: 'POST' }),
   importAnswers: (fileText: string) => api<ImportResult>('/api/admin/import', { method: 'POST', raw: fileText }),
   persona: {
     get: () => api<PersonaRecord | null>('/api/admin/persona'),
