@@ -27,6 +27,7 @@ vi.mock('@/lib/rag', () => ({ answer: h.answer, assessFit: h.assessFit, listTopi
 
 import { DELETE, GET, OPTIONS, POST } from '@/app/api/mcp/route'
 import { GET as getLlmsTxt } from '@/app/llms.txt/route'
+import robots from '@/app/robots'
 import { RESUME_URI } from '@/lib/mcp/server'
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
@@ -629,6 +630,12 @@ describe('/llms.txt', () => {
     expect(body).toContain('AI clone')
     expect(body).toContain('Anonymous: 40 ask_raj/assess_fit calls per day')
     expect(body).toContain('raj9dholakia@gmail.com')
+  })
+
+  it('robots.txt allows the profile JSON it recommends', async () => {
+    const res = await getLlmsTxt(new Request('https://curlycloud.dev/llms.txt'))
+    expect(await res.text()).toContain('/api/profile')
+    expect([robots().rules].flat()[0].allow).toContain('/api/profile')
   })
 
   it('uses the request origin and points at production', async () => {
