@@ -50,7 +50,6 @@
   /* The small pictures in the homepage's story (app/components/home/story.tsx). */
   --animate-sink: sink 1.6s cubic-bezier(0.5, 0, 0.3, 1);
   --animate-depart: depart 2.2s 0.2s cubic-bezier(0.5, 0, 0.3, 1);
-  --animate-hop: hop 1.4s 0.9s backwards;
 
   @keyframes sink {
     0%,
@@ -74,24 +73,6 @@
       transform: translateX(-20px);
     }
   }
-  @keyframes hop {
-    0%,
-    15% {
-      transform: translateX(-12px);
-      animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1);
-    }
-    50% {
-      transform: translate(-6px, -7px);
-      animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4);
-    }
-    80% {
-      transform: none;
-    }
-    90% {
-      transform: scale(1.25);
-    }
-  }
-
   @keyframes flash {
     0%,
     60% {

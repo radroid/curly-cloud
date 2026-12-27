@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from 'next'
 import Image from 'next/image'
-import Link from 'next/link'
 import { LIVE_PROJECTS } from '@/content/projects'
 import { RESUME } from '@/content/resume'
 import { KingStreet } from '@/app/components/home/king-street'
 import { Peek } from '@/app/components/home/peek'
 import { Story } from '@/app/components/home/story'
-import { EASE, PRESS, STRONG } from '@/app/components/home/styles'
+import { CARD, EASE, STRONG } from '@/app/components/home/styles'
+import { TextLink } from '@/app/components/home/text-link'
 import { PAGE_COLOR } from '@/app/lib/theme'
 
 export const metadata: Metadata = {
@@ -42,28 +42,10 @@ function profile(label: string): string {
   return link.href
 }
 
-function TextLink({ href, children }: { href: string; children: React.ReactNode }): React.ReactNode {
-  if (href.startsWith('/')) {
-    return (
-      <Link href={href} className={PRESS}>
-        {children}
-      </Link>
-    )
-  }
-  return (
-    <a href={href} target="_blank" rel="noopener" className={PRESS}>
-      {children}
-    </a>
-  )
-}
-
-// What sits on the page's paper while a word is held up: a small print.
-const CARD = 'block overflow-hidden rounded-2xl border-4 border-white shadow-[0_10px_30px_rgb(0_0_0/0.28)] night:border-home-rule'
-
 /** The front door: a raccoon on King Street, who Raj is, and what's live. The resume is at /resume. */
 export default function Home(): React.ReactNode {
   return (
-    <div className={`home-root min-h-dvh bg-home leading-[1.65] text-home-dim ${EASE}`}>
+    <div className={`home-root min-h-dvh overflow-x-clip bg-home leading-[1.65] text-home-dim ${EASE}`}>
       <main id="main" className="mx-auto max-w-[600px] pb-18 pt-10">
         <KingStreet />
         <div className="mx-auto mt-6 max-w-[460px] px-6">
@@ -81,7 +63,7 @@ export default function Home(): React.ReactNode {
                 />
               </Peek>
               , an <b className={STRONG}>AI engineer</b> in{' '}
-              <Peek word="Toronto" side="right">
+              <Peek word="Toronto" lean="right">
                 {(['day', 'night'] as const).map((time) => (
                   <Image
                     key={time}
@@ -98,16 +80,16 @@ export default function Home(): React.ReactNode {
             </h1>
             <Story />
             <p>
-              There’s more in my <TextLink href="/resume">resume</TextLink>, which can also tell you how well we’d match. Or find me on{' '}
+              My <TextLink href="/resume">resume</TextLink> can tell you how well we’d match. I’m also on{' '}
               <TextLink href={profile('LinkedIn')}>LinkedIn</TextLink> and <TextLink href={profile('GitHub')}>GitHub</TextLink>.
             </p>
           </div>
           <h2 className={`mb-2.5 mt-[30px] ${STRONG}`}>Live now</h2>
           <ul>
             {LIVE_PROJECTS.map((p) => (
-              <li key={p.href} className={`border-t border-home-rule py-2.5 text-[15px] leading-normal ${EASE}`}>
+              <li key={p.href} className={`flex flex-wrap justify-between gap-x-4 border-t border-home-rule py-2.5 text-[15px] leading-normal ${EASE}`}>
                 <TextLink href={p.href}>{p.name}</TextLink>
-                {p.about && <span className="block">{p.about}</span>}
+                {p.about && <span>{p.about}</span>}
               </li>
             ))}
           </ul>

@@ -2,6 +2,9 @@
 export const EASE = 'transition-colors duration-[2s]'
 export const STRONG = `font-medium text-home-ink ${EASE}`
 
+/** What sits on the page's paper while a word is held up: a small print. */
+export const CARD = 'block overflow-hidden rounded-2xl border-4 border-white shadow-[0_10px_30px_rgb(0_0_0/0.28)] night:border-home-rule'
+
 /**
  * A word you can press: a dotted line that turns solid under the mouse. The line is drawn on the text and the
  * padding is outside it, so the target is 44 px tall without moving the line of text.
