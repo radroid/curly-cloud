@@ -102,6 +102,7 @@ describe('fall leaves', () => {
       streaks: () => {},
       raccoon: () => ({ x: -500, y: 0, v: 0 }),
       wind: () => null,
+      beside: (x, d) => [x, 160 + d],
     })
     for (const f of leaves) f.z = 100 + 5 * Math.random() * 40
     let through = 0
