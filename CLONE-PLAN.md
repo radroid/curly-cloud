@@ -43,7 +43,7 @@
 
 | Area | Choice | Why |
 |------|--------|-----|
-| App | Next.js 15 App Router on Cloudflare Workers via OpenNext (existing setup) | Already deployed at curlycloud.dev |
+| App | Next.js App Router on Cloudflare Workers via OpenNext (existing setup) | Already deployed at curlycloud.dev |
 | DB | Cloudflare D1 (SQLite) + FTS5 | Local emulation works out of the box; FTS5 gives BM25 |
 | Vectors | Float32 BLOBs in D1, exact cosine in the Worker, cached per isolate by `corpus_version` | Corpus is hundreds to low thousands of chunks; exact search beats ANN at this size. Vectorize is the upgrade path past ~20k chunks |
 | Embeddings | Workers AI `@cf/baai/bge-m3` (1024-d) | No extra key; probed and working |
