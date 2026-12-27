@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MATCH_ROLES, SCORED_AXES } from '@/content/match'
+import { AXES, MATCH_ROLES } from '@/content/match'
 import { guessTitle, looksLikePosting, MAX_POSTING, postingProblem } from '@/lib/match/posting'
 import { MIN_AXES, type Step as WayStep, type Ways } from '@/lib/match/score'
 import { RESUME } from '@/content/resume'
@@ -279,7 +279,7 @@ export function Team({ subject, team, onDone, onBack }: { subject: Subject; team
           }}
         >
           <p className="text-muted">You know it better than I could guess. Neither end is better, and your answers stay on this page.</p>
-          {SCORED_AXES.map((a) => (
+          {AXES.map((a) => (
             <fieldset key={a.id} className="min-w-0 border-t border-rule pt-3">
               <legend className="float-left font-semibold">{a.label}</legend>
               <div className="relative clear-both grid grid-cols-5 before:absolute before:inset-x-[10%] before:top-1/2 before:h-0.5 before:-translate-y-1/2 before:bg-rule">

@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { RAJ_WAYS, SCORED_AXES } from '@/content/match'
+import { AXES, PLACE, RAJ_WAYS } from '@/content/match'
 import { RESUME } from '@/content/resume'
 import { motionOff } from '@/app/lib/motion'
-import { STRONG, type Match, type RequirementStatus, type Step, type Ways } from '@/lib/match/score'
+import { STRONG, type Match, type RequirementStatus, type Ways } from '@/lib/match/score'
 import { useSite } from '../site-context'
 import { Crumb, Heading, Poles } from './steps'
 import { at, reportText, STATUS, summary, threshold, VERDICT, type Subject } from './subject'
@@ -155,10 +155,13 @@ export function Report({
         </h2>
         <p className="max-w-[60ch] text-pretty text-muted">
           {m.culture !== null
-            ? `Compared on ${m.axes} of ${SCORED_AXES.length}. The circles are my ideal: the closer your team is, the more likely I am to say yes.`
+            ? `Compared on ${m.axes} of ${AXES.length}. The circles are my ideal: the closer your team is, the more likely I am to say yes.`
             : `The circles are my ideal. I don’t know enough about ${subject.company ?? 'your team'} to score this side yet.`}
         </p>
         <WaysMap team={team} them={subject.company ?? 'Your team'} />
+        <p className="max-w-[60ch] text-pretty border-t border-rule pt-3">
+          <span className="font-semibold">Place isn’t scored.</span> {PLACE}
+        </p>
         <button type="button" onClick={onTeam} className={`${m.culture === null ? ghost : textLink} justify-self-start`}>
           {answered ? 'Change your answers' : 'Tell me how your team works'}
         </button>
@@ -257,8 +260,8 @@ function WaysMap({ team, them }: { team: Ways; them: string }) {
         )}
       </p>
       <ul>
-        {SCORED_AXES.map((a) => {
-          const mine = RAJ_WAYS[a.id] as Step
+        {AXES.map((a) => {
+          const mine = RAJ_WAYS[a.id]
           const theirs = team[a.id]
           const apart = theirs ? Math.abs(mine - theirs) : null
           const place = (n: number): React.CSSProperties => ({ left: `${((n - 1) / 4) * 100}%` })
