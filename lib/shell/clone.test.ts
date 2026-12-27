@@ -62,12 +62,12 @@ describe('ask', () => {
         "[1] Resume · Eddy Solutions — Built and run the company's MCP server on top of the tracker: Streamable HTTP for humans with personal access…\n" +
         '[2] How do you decide what to build first?\n',
     )
-    // Markers were never split across segments, and public ones link to the website anchor.
+    // Markers were never split across segments, and public ones link to the line on /resume.
     const cite = r.outSegs.find((s) => s.text === '[1]')
-    expect(cite?.link).toEqual({ kind: 'route', href: '/#r-exp-eddy-mcp' })
+    expect(cite?.link).toEqual({ kind: 'route', href: '/resume#r-exp-eddy-mcp' })
     expect(r.outSegs.find((s) => s.text === '[2]')?.link).toBeUndefined()
     const title = r.outSegs.find((s) => s.text === 'Resume · Eddy Solutions')
-    expect(title?.link).toEqual({ kind: 'route', href: '/#r-exp-eddy-mcp' })
+    expect(title?.link).toEqual({ kind: 'route', href: '/resume#r-exp-eddy-mcp' })
     // The private source is a label only, dimmed, with no snippet.
     expect(r.outSegs.find((s) => s.text === 'How do you decide what to build first?')?.style).toBe('dim')
   })

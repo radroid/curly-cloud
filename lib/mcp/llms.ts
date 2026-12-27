@@ -54,7 +54,7 @@ ${RESUME.community.map((c) => `\nOutside work: ${c.company} (${c.role}). ${c.blu
 
 ## What this site offers
 
-- [Interactive resume](${origin}/): the human view, with the AI clone embedded.
+- [Interactive resume](${origin}/resume): the human view, with the AI clone embedded and a match check for a role.
 - [MCP server](${mcpUrl}): tools for agents to read his profile and resume, ask his AI clone questions and assess fit for a role.
 - [Resume and profile as JSON](${origin}/api/profile): the same public data, no MCP needed.
 - [llms.txt](${origin}/llms.txt): this file.

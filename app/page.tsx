@@ -1,31 +1,22 @@
-import type { Viewport } from 'next'
-import { Anton } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import Link from 'next/link'
+import { LIVE_PROJECTS } from '@/content/projects'
 import { RESUME } from '@/content/resume'
-import { AgentsSection } from '@/app/components/site/agents-section'
-import { AskPanel } from '@/app/components/site/ask-panel'
-import { Boot } from '@/app/components/site/boot'
-import { Builds } from '@/app/components/site/builds'
-import { Contact, Footer, HowItWorks } from '@/app/components/site/closing'
-import { Community } from '@/app/components/site/community'
-import { Dock } from '@/app/components/site/dock'
-import { FitCheck } from '@/app/components/site/fit-check'
-import { FooterBar } from '@/app/components/site/footer-bar'
-import { Hero } from '@/app/components/site/hero'
-import { Marquee } from '@/app/components/site/marquee'
-import { Numbers } from '@/app/components/site/numbers'
-import { Profile } from '@/app/components/site/profile'
-import { SectionHeading } from '@/app/components/site/resume'
-import { SiteProvider } from '@/app/components/site/site-context'
-import { SkillLens } from '@/app/components/site/skills'
-import { Timeline } from '@/app/components/site/timeline'
-import { TopBar } from '@/app/components/site/top-bar'
-import { Roles, Study } from '@/app/components/site/work'
+import { KingStreet } from '@/app/components/home/king-street'
+import { PAGE_COLOR } from '@/app/lib/theme'
 
-// The display face, loaded here rather than in the root layout so /terminal and /mac don't fetch it.
-const anton = Anton({ subsets: ['latin'], weight: '400', variable: '--font-anton', display: 'swap' })
+export const metadata: Metadata = {
+  alternates: { canonical: '/', types: { 'text/plain': '/llms.txt' } },
+}
 
-// The page opens on the dark stage (hero), so mobile browser chrome matches it (--color-night).
-export const viewport: Viewport = { themeColor: '#0b2a26', colorScheme: 'light' }
+// A pick on the Day/Night switch updates these (king-street.tsx).
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: PAGE_COLOR.light },
+    { media: '(prefers-color-scheme: dark)', color: PAGE_COLOR.dark },
+  ],
+  colorScheme: 'light dark',
+}
 
 const personJsonLd = {
   '@context': 'https://schema.org',
@@ -41,50 +32,63 @@ const personJsonLd = {
   knowsAbout: ['Model Context Protocol', 'Retrieval-augmented generation', 'LLM evaluation', 'AI agents', 'TypeScript', 'Python'],
 }
 
-/**
- * The resume page. Component ids (C0–C19) match REDESIGN-PLAN.md §2. The hero and marquee span
- * the full width on desktop; below them the reading column sits beside the sticky Ask panel.
- */
-export default function Home() {
+// Day turns to night over two seconds, in step with the scene. Set wherever a colour is, since it doesn't reach children.
+const EASE = 'transition-colors duration-[2s]'
+const STRONG = `font-medium text-home-ink ${EASE}`
+// The padding makes a 44 px target without moving the line.
+const LINK = `-my-2.5 inline-block py-2.5 text-home-ink underline decoration-dotted underline-offset-4 ${EASE}`
+
+function profile(label: string): string {
+  const link = RESUME.links.find((l) => l.label === label)
+  if (!link) throw new Error(`content/resume.ts has no ${label} link`)
+  return link.href
+}
+
+function TextLink({ href, children }: { href: string; children: React.ReactNode }): React.ReactNode {
+  if (href.startsWith('/')) {
+    return (
+      <Link href={href} className={LINK}>
+        {children}
+      </Link>
+    )
+  }
   return (
-    <SiteProvider>
-      <div className={anton.variable}>
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">
-          Skip to content
-        </a>
-        <Boot />
-        <TopBar />
-        <main id="main" className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
-          <div className="lg:col-span-2">
-            <Hero />
-            <Marquee />
+    <a href={href} target="_blank" rel="noopener" className={LINK}>
+      {children}
+    </a>
+  )
+}
+
+/** The front door: a raccoon on King Street, who Raj is, and what's live. The resume is at /resume. */
+export default function Home(): React.ReactNode {
+  return (
+    <div className={`home-root min-h-dvh bg-home leading-[1.65] text-home-dim ${EASE}`}>
+      <main id="main" className="mx-auto max-w-[600px] pb-18 pt-10">
+        <KingStreet />
+        <div className="mx-auto mt-6 max-w-[460px] px-6">
+          <div className="space-y-[18px]">
+            <p>Hey,</p>
+            <h1 className="text-base font-normal">
+              I’m <b className={STRONG}>Raj</b>, an <b className={STRONG}>AI engineer</b> based in <b className={STRONG}>Toronto</b>.
+            </h1>
+            <p>{RESUME.pitch}</p>
+            <p>
+              My <TextLink href="/resume">resume</TextLink> shows how well we’d match. Find me on <TextLink href={profile('LinkedIn')}>LinkedIn</TextLink> or{' '}
+              <TextLink href={profile('GitHub')}>GitHub</TextLink>.
+            </p>
           </div>
-          <div className="@container min-w-0 px-gutter pb-24">
-            <Profile />
-            <Numbers />
-            <section id="work" aria-labelledby="work-title" className="scroll-mt-16 pt-14 sm:pt-24">
-              <SectionHeading id="work-title" index={2} title="Work" />
-              <SkillLens />
-              <Timeline />
-              <Roles />
-              <Builds />
-              <Community />
-              <Study />
-            </section>
-            <FitCheck />
-            <AgentsSection />
-            <HowItWorks />
-            <Contact />
-            <Footer />
-          </div>
-          <div id="ask" className="scroll-mt-14 lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:self-start print:hidden">
-            <AskPanel />
-          </div>
-        </main>
-        <FooterBar />
-        <Dock />
-      </div>
+          <h2 className={`mb-2.5 mt-[30px] ${STRONG}`}>Live now</h2>
+          <ul>
+            {LIVE_PROJECTS.map((p) => (
+              <li key={p.href} className={`border-t border-home-rule py-2.5 text-[15px] leading-normal ${EASE}`}>
+                <TextLink href={p.href}>{p.name}</TextLink>
+                {p.about && <span className="block">{p.about}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd).replace(/</g, '\\u003c') }} />
-    </SiteProvider>
+    </div>
   )
 }

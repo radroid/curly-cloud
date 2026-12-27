@@ -21,8 +21,8 @@ export default function TerminalPage() {
       <noscript>
         <p className="mx-auto w-full max-w-5xl px-4 pt-6 text-sm text-term-dim sm:px-8">
           Terminal mode runs on JavaScript, which is turned off in this browser.{' '}
-          <a href="/" className="text-term-accent underline underline-offset-[3px]">
-            Read the website instead
+          <a href="/resume" className="text-term-accent underline underline-offset-[3px]">
+            Read the resume instead
           </a>
           .
         </p>

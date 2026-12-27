@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ModeSwitch } from '@/app/components/site/top-bar'
 
 /**
- * Terminal mode's top bar. Same layout as the website's TopBar so the Website | Terminal switch
+ * Terminal mode's top bar. Same layout as the resume's TopBar so the Resume | Terminal switch
  * stays in one place when you flip between modes.
  */
 export function TerminalTopBar() {

@@ -32,7 +32,7 @@ export function toMcpSource(s: CitationSource, cited: Set<number>, origin: strin
     topic: s.topic ?? null,
     section: pub ? topicLabel(s.topic) : null,
     snippet: pub ? (s.snippet ?? null) : null,
-    url: pub && s.anchor ? `${origin}/#${s.anchor}` : null,
+    url: pub && s.anchor ? `${origin}/resume#${s.anchor}` : null,
     cited: cited.has(s.n),
   }
 }

@@ -18,7 +18,7 @@ function truncate(text: string, max: number): string {
 }
 
 function sourceHref(s: CitationSource | undefined): string | null {
-  return s && s.visibility === 'public' && s.anchor ? `/#${s.anchor}` : null
+  return s && s.visibility === 'public' && s.anchor ? `/resume#${s.anchor}` : null
 }
 
 function citeSegment(n: number, sources: CitationSource[]): Segment {
