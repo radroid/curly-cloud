@@ -167,7 +167,9 @@ class Sculpt {
 
 /**
  * model({ fur, paint, soft }): `fur` is the longest hair in model units; `soft` how far a joint's bend spreads (default 3).
- * paint(p, n, tag, group) -> { c: [r, g, b] linear, fur: 0..1 of `fur`, dir: [x, y, z] way the hair lies, gloss: 0..1 }
+ * paint(p, n, tag, group, kind, at) -> { c: [r, g, b] linear, fur: 0..1 of `fur`, dir: [x, y, z] way the hair lies, gloss: 0..1 }
+ * `kinds` names the variants, if any. The mesh is the first; each other one is baked as a coat for it: its own colours, and
+ * shape(p, tag, kind) -> [x, y, z], how far its points move.
  */
 export function model(def) {
   const bones = [],
@@ -189,6 +191,12 @@ export function model(def) {
       build(s)
       for (const p of s.prims) if (ix[p.bone] === undefined) throw new Error('no bone ' + p.bone)
       parts.push(s)
+      return this
+    },
+    /** A piece already meshed: points, normals, triangles, and for each point V[i] = { w: [[bone, weight]...], ao, tag, at }; paint() gets `at`. */
+    made(o, mesh) {
+      for (const v of mesh.V) v.w = v.w.map(([name, k]) => [ix[name], k])
+      parts.push({ o, made: mesh })
       return this
     },
     ix,
@@ -333,43 +341,47 @@ export function bake(m, name) {
       for (const p of all[g]) d = Math.min(d, p.dist(x, y, z))
       return d
     }
-  for (const p of parts) (all[p.o.group || 'body'] ||= []).push(p)
+  for (const p of parts) if (!p.made) (all[p.o.group || 'body'] ||= []).push(p)
+  /** A sculpted point's bones, its shade, and the tag of the shape it is on. */
+  const skin = (s, g, p, nn) => {
+    const by = {}
+    let best = null
+    for (const q of s.prims) {
+      if (q.sub) continue
+      const d = q.d(...p) - (q.s || 0)
+      if (!best || d < best[0]) best = [d, q]
+      const b = ix[q.bone]
+      if (by[b] === undefined || d < by[b]) by[b] = d
+    }
+    const b0 = ix[best[1].bone],
+      soft = s.o.soft || def.soft || 3
+    const w = Object.entries(by)
+      .map(([b, d]) => [+b, hop(+b, b0) <= 2 ? Math.exp((-(d - best[0]) / soft) * 2.2) : 0])
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .filter((q) => q[1] > 0.04)
+    const sum = w.reduce((a, q) => a + q[1], 0)
+    let ao = 1
+    const st = def.ao || 2
+    for (let k = 1; k <= 4; k++) {
+      const r = k * st
+      ao -= (Math.max(0, r - distAll(g, p[0] + nn[0] * r, p[1] + nn[1] * r, p[2] + nn[2] * r)) / r) * 0.26
+    }
+    return { w: w.map(([b, v]) => [b, v / sum]), ao, tag: best[1].tag }
+  }
   let max = 0
   for (const s of parts) {
     const g = s.o.group || 'body',
-      { P, N, T } = mesh(s)
+      { P, N, T, V } = s.made || mesh(s)
     if (process.env.PARTS) console.log(g, 'h', s.o.h, P.length)
-    const base = vs.length,
-      solid = s.prims.filter((p) => !p.sub)
+    const base = vs.length
     if (groups[g] && groups[g].end !== tris.length) throw new Error('keep the parts of group ' + g + ' together')
     groups[g] ||= { start: tris.length }
     P.forEach((p, i) => {
       const nn = N[i],
-        by = {}
-      let best = null
-      for (const q of solid) {
-        const d = q.d(...p) - (q.s || 0)
-        if (!best || d < best[0]) best = [d, q]
-        const b = ix[q.bone]
-        if (by[b] === undefined || d < by[b]) by[b] = d
-      }
-      const b0 = ix[best[1].bone],
-        soft = s.o.soft || def.soft || 3
-      let w = Object.entries(by)
-        .map(([b, d]) => [+b, hop(+b, b0) <= 2 ? Math.exp((-(d - best[0]) / soft) * 2.2) : 0])
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 4)
-        .filter((q) => q[1] > 0.04)
-      const sum = w.reduce((a, q) => a + q[1], 0)
-      w = w.map(([b, v]) => [b, v / sum])
+        { w, ao, tag, at } = V ? V[i] : skin(s, g, p, nn)
       while (w.length < 4) w.push([0, 0])
-      let ao = 1
-      const st = def.ao || 2
-      for (let k = 1; k <= 4; k++) {
-        const r = k * st
-        ao -= (Math.max(0, r - distAll(g, p[0] + nn[0] * r, p[1] + nn[1] * r, p[2] + nn[2] * r)) / r) * 0.26
-      }
-      const c = def.paint(p, nn, best[1].tag, g),
+      const c = def.paint(p, nn, tag, g, def.kinds?.[0], at),
         dir = c.dir
           ? norm(
               sub(
@@ -378,14 +390,16 @@ export function bake(m, name) {
               ),
             )
           : [0, 0, 0]
-      max = Math.max(max, ...p.map(Math.abs))
-      vs.push({ p, n: nn, w, ao: clamp(ao, 0.12, 1), c: c.c, fur: c.fur || 0, dir, gloss: c.gloss || 0 })
+      const coats = (def.kinds || []).slice(1).map((kind) => ({ c: def.paint(p, nn, tag, g, kind, at).c, by: def.shape(p, tag, kind) }))
+      max = Math.max(max, ...p.map(Math.abs), ...coats.flatMap((q) => q.by.map((v, j) => Math.abs(p[j] + v))))
+      vs.push({ p, n: nn, w, ao: clamp(ao, 0.12, 1), c: c.c, fur: c.fur || 0, dir, gloss: c.gloss || 0, coats })
     })
     for (const t of T) tris.push(t.map((i) => i + base))
     groups[g].end = tris.length
   }
   if (vs.length > 65535) throw new Error(vs.length + ' vertices: use larger cells')
   const Q = max / 32000,
+    byte = (x) => Math.round(Math.sqrt(clamp(x)) * 255),
     buf = Buffer.alloc(vs.length * 28 + tris.length * 6)
   vs.forEach((v, i) => {
     let o = i * 28
@@ -398,7 +412,7 @@ export function bake(m, name) {
     o += 2
     v.n.forEach(i8)
     i8(v.ao)
-    v.c.forEach((q) => u8(Math.sqrt(clamp(q))))
+    v.c.forEach((q) => buf.writeUInt8(byte(q), o++))
     u8(v.fur)
     v.w.forEach((q) => buf.writeUInt8(q[0], o++))
     let left = 255
@@ -417,6 +431,17 @@ export function bake(m, name) {
       buf.writeUInt16LE(i, o)
       o += 2
     }
+  // A coat: every point's red, then green, then blue, then its move along x, y and z in steps of 64 Q. Kept apart, they compress well.
+  const coats = (def.kinds || []).slice(1).map((kind, k) => {
+    const b = Buffer.alloc(vs.length * 6)
+    vs.forEach((v, i) => {
+      for (let j = 0; j < 3; j++) {
+        b.writeUInt8(byte(v.coats[k].c[j]), j * vs.length + i)
+        b.writeInt8(Math.round(v.coats[k].by[j] / (64 * Q)), (j + 3) * vs.length + i)
+      }
+    })
+    return [kind, b.toString('base64')]
+  })
   const head = {
     bones: bones.map((b) => [b.name, b.parent, ...b.head.map((v) => +v.toFixed(3))]),
     nv: vs.length,
@@ -437,5 +462,5 @@ export function bake(m, name) {
       .join(' '),
     Date.now() - t0 + ' ms',
   )
-  return { ...head, b64: buf.toString('base64') }
+  return { ...head, b64: buf.toString('base64'), ...(coats.length && { coats: Object.fromEntries(coats) }) }
 }

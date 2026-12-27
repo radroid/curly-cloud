@@ -501,6 +501,8 @@ export const PAINTING = [
   () => (painted.b ??= FLEXI.bellows()),
   () => (painted.ng ??= FLEXI.noseGlow()),
 ]
+/** What the raccoon is doing when it has eyes only for its food. */
+const MEAL = ['sniff', 'feel', 'lift', 'eat', 'lick']
 const CLEAR = { sun: [1, 1, 1], amb: [1, 1, 1], ex: 1 }
 export const KING_STREET = {
   shadow: [0.62, 0.71],
@@ -747,18 +749,20 @@ export const KING_STREET = {
         const [lx, ly] = local(m, x, y)
         return Math.abs(lx) < m.hl + 20 + pad && Math.abs(ly) < HW + pad
       })
-    /** How much sun reaches the road at (x, y): 0 in the car's shadow. */
-    const sunAt = (x, y) => {
-      for (const m of M)
-        if (m.seen)
-          for (let k = 0; k <= 4; k++) {
-            const [lx, ly] = local(m, x - (0.62 * 74 * k) / 4, y - (0.71 * 74 * k) / 4)
-            if (Math.abs(lx) < m.hl + 14 && Math.abs(ly) < HW) return 0
-          }
+    /** How much sun reaches (x, y), `z` above the road: 0 in the car's shadow. */
+    const sunAt = (x, y, z = 0) => {
+      const h = 74 - z
+      if (h > 0)
+        for (const m of M)
+          if (m.seen)
+            for (let k = 0; k <= 4; k++) {
+              const [lx, ly] = local(m, x - (0.62 * h * k) / 4, y - (0.71 * h * k) / 4)
+              if (Math.abs(lx) < m.hl + 14 && Math.abs(ly) < HW) return 0
+            }
       return 1
     }
     /** All the light that comes down at (x, y): sun, or street lamp. And what a lit streetcar adds from the side. */
-    const lightAt = (x, y) => sunAt(x, y) * pool(x, y),
+    const lightAt = (x, y, z) => sunAt(x, y, z) * pool(x, y),
       spill = (x, y) => {
         if (!on) return null
         let s = 0
@@ -824,7 +828,7 @@ export const KING_STREET = {
         land: (x, y, f, v) => {
           coon.spill([x, y, 1.2], f.i, Math.round(clamp(v / 26, 1, 9)), 34, f.B.v[0] * 0.35, f.B.v[1] * 0.35, 46)
           if (!f.hit) {
-            scare(x, y, 46)
+            flock.thud(x, y)
             sky?.trodden?.dent(x, y, 11, 0.7)
           }
         },
@@ -875,52 +879,101 @@ export const KING_STREET = {
       else coon.startle()
       const [x, y] = at(car.d)
       coon.heed(x, y)
-      scare(x, y, 150)
+      flock.scare(x, y, 190, 0.7)
     }
-    const near = (x, y, a, b) =>
-      M.some((m) => {
-        if (!m.seen) return false
-        const [lx, ly] = local(m, x, y)
-        return Math.abs(lx) < m.hl + a && Math.abs(ly) < HW + b
-      })
+    // What the pigeons see of the raccoon: circles over its body, on the road and as drawn, as it stands this frame.
+    let outline = []
+    const measure = () => {
+      outline = []
+      for (let i = 0; i < 26; i += 2) outline.push([...coon.sp.p[i], i < 18 ? 11 : 6])
+      for (const [n, r] of [
+        ['hip', 11],
+        ['chest', 11],
+        ['head', 9],
+        ['tail2', 6],
+        ['tail4', 6],
+        ['handL', 4],
+        ['handR', 4],
+      ]) {
+        const p = coon.rig.ix[n].at
+        outline.push([p[0], p[1], r], [...coon.proj(p), r])
+      }
+    }
+    // The pigeons see the streetcar coming before it is in the picture. Its roof leans over the far side of the track, and would
+    // hide a bird that stood close to it there.
+    const tram = (x, y) => {
+      const [q, side] = onTrack(x, y),
+        s = sAt(q),
+        front = car.off > 0 ? IN - car.off * V : car.d,
+        n = Math.hypot(1, fyd(q))
+      return {
+        ahead: s - front,
+        past: car.off <= 0 && s < car.d - LEN - 24,
+        side,
+        v: car.off > 0 ? V : car.v,
+        wide: HW,
+        // south of the track the body swings out on the bend, up to 14 more at the right edge
+        berth: HW + (side < 0 ? 14 + (CC[1] - y) * 0.09 : 20 + clamp((x - 240) * 0.07, 0, 16)),
+        n: [-fyd(q) / n, 1 / n],
+        at: car.off > 0 ? [-60, fy(-60)] : at(car.d),
+      }
+    }
+    const gap = (x, y) => {
+      let best = [1e9, 1, 0]
+      for (const [px, py, r] of outline) {
+        const d = Math.hypot(x - px, y - py) || 0.01
+        if (d - r < best[0]) best = [d - r, (x - px) / d, (y - py) / d]
+      }
+      return best
+    }
     // pigeons: they keep out of the raccoon's way, and tidy up after it
     const flock = new Flock3(E, coon.S, {
-        eye: CC,
-        homes: [
-          [196, 190],
-          [222, 206],
-          [180, 212],
-          [262, 262],
-          [238, 252],
-          [228, 24],
-          [206, 44],
-        ],
-        near,
-        moving: () => car.v > 6 && !car.off,
-        sun: lightAt,
-        glow: spill,
-        asleep: () => n > 0.35,
-        side: (x, y) => onTrack(x, y)[1],
-        crumbs: () => coon.litter,
-        eat: (c) => {
-          const i = coon.litter.indexOf(c)
-          if (i >= 0) coon.litter.splice(i, 1)
-        },
-        free: (x, y) =>
-          Math.hypot(coon.g.x - x, coon.g.y - y) > 56 * BIG &&
-          Math.hypot(coon.rig.root.x - x, coon.rig.root.y - y) > 56 * BIG &&
-          !coon.food.some((f) => Math.hypot(f.p[0] - x, f.p[1] - y) < 26),
-        keep: () => {
-          const o = []
-          if (coon.cur || coon.st === 'lick') {
-            const c = coon.proj(coon.rig.ix.chest.at)
-            o.push({ x: c[0], y: c[1], r: (coon.show ? 54 : 44) * BIG })
-            if (coon.cur) o.push({ x: coon.cur.p[0], y: coon.cur.p[1], r: 46 * BIG })
-          }
-          return o
-        },
-      }),
-      scare = (x, y, R) => flock.scare(x, y, R)
+      eye: CC,
+      homes: [
+        [196, 62],
+        [150, 88],
+        [206, 34],
+        [118, 58],
+        [262, 270],
+        [236, 258],
+        [170, 48],
+      ],
+      warm: !look.wet && !look.snow,
+      sun: lightAt,
+      glow: spill,
+      asleep: () => n > 0.35,
+      tram,
+      gap,
+      raccoon() {
+        measure()
+        const { g, cur } = coon,
+          c = coon.proj(coon.rig.ix.chest.at),
+          keep = [{ x: c[0], y: c[1], r: (coon.show ? 46 : 38) * BIG }]
+        if (cur) keep.push({ x: cur.p[0], y: cur.p[1], r: 30 * BIG })
+        return { x: g.x, y: g.y, vx: Math.cos(g.a) * g.v, vy: Math.sin(g.a) * g.v, busy: MEAL.includes(coon.st), keep }
+      },
+      meal() {
+        if (coon.cur && !coon.wait) return { x: coon.cur.p[0], y: coon.cur.p[1], r: 40 * BIG }
+        const f = coon.food.find((f) => f.down && gap(f.p[0], f.p[1])[0] > 50)
+        return f ? { x: f.p[0], y: f.p[1], r: 12 } : null
+      },
+      /** Crumbs, and any food the raccoon hasn't got to. */
+      crumbs() {
+        const o = coon.litter.slice()
+        for (const f of coon.food)
+          if (f.down && (f !== coon.cur || coon.wait)) o.push(Object.assign((f.bait ??= { s: 0.5, r: f.e.half[1] * 0.8, food: f }), { x: f.p[0], y: f.p[1] }))
+        return o
+      },
+      eat(c) {
+        if (c.food) return coon.spill([c.x, c.y, 2], c.food.i, coon.litter.length < 60 ? 1 : 0, 26)
+        const i = coon.litter.indexOf(c)
+        if (i >= 0) coon.litter.splice(i, 1)
+      },
+      toss(c, a) {
+        this.eat(c)
+        coon.crumbs.push({ p: [c.x, c.y, 4], v: [Math.cos(a) * 34, Math.sin(a) * 34, 62], s: c.s * 0.75, c: c.c })
+      },
+    })
     const aim = () => {
       const h = M[0],
         t = M[M.length - 1]
@@ -1013,12 +1066,13 @@ export const KING_STREET = {
       },
       drag(x, y) {
         coon.watch(x, y)
-        if (!over(x, y)) scare(x, y, 34)
+        if (!over(x, y)) flock.scare(x, y, 34)
       },
       tap(x, y) {
         if (coon.near(x, y)) return coon.startle()
         if (!car.off && over(x, y)) return ring()
         coon.watch(x, y)
+        if (flock.b.some((b) => b.st === 'walk' && Math.hypot(b.x - x, b.y - y) < 26)) flock.scare(x, y, 70, 0.6)
         coon.toss(clamp(x, 26, W - 26), clamp(y, 22, H - 22))
       },
       /** Go to day (0) or night (1) at once, or let step() ease there. */
@@ -1100,7 +1154,6 @@ export const KING_STREET = {
           f.lit += (lightAt(f.p[0], f.p[1]) - f.lit) * ease(dt, 9)
           f.glow = spill(f.p[0], f.p[1])
         }
-        if (coon.g.v > 14) scare(coon.g.x, coon.g.y, 27 * BIG)
         flock.step(dt)
         sky?.step(dt)
         coon.glow = spill(coon.g.x, coon.g.y)
