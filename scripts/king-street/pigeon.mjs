@@ -1,5 +1,6 @@
 // City pigeons, in five kinds on one mesh. One unit is a centimetre: 15.6 at the tip of the bill, -20 at the end of the tail, feet on z = 0.
 // Groups: body (with tail, head and legs), fold (both wings folded) and wing (the right wing open; the left is its mirror image).
+import { openWing } from './pigeon-wing.mjs'
 import { model, noise, fbm, ss, mix, clamp } from './sdf.mjs'
 const C = (a, b, t) => a.map((v, i) => mix(v, b[i], clamp(t)))
 const BLACK = [0.014, 0.014, 0.019],
@@ -16,7 +17,9 @@ const BLUE = {
     [0.07, 0.074, 0.09],
     [0.14, 0.147, 0.172],
   ],
-  hand: [0.25, 0.265, 0.305],
+  hand: [0.3, 0.317, 0.362],
+  arm: [0.4, 0.42, 0.47],
+  tips: [0.032, 0.034, 0.043],
   under: [0.58, 0.59, 0.61],
   back: [0.33, 0.35, 0.395],
   body: [0.17, 0.185, 0.225],
@@ -41,7 +44,9 @@ const DARK = {
     [0.014, 0.015, 0.022],
     [0.031, 0.033, 0.046],
   ],
-  hand: [0.026, 0.028, 0.039],
+  hand: [0.033, 0.032, 0.036],
+  arm: [0.033, 0.032, 0.036],
+  tips: [0.018, 0.018, 0.021],
   under: [0.1, 0.1, 0.115],
   back: [0.02, 0.022, 0.032],
   body: [0.024, 0.024, 0.031],
@@ -65,33 +70,38 @@ const KINDS = {
       [0.034, 0.036, 0.047],
       [0.055, 0.059, 0.074],
     ],
+    hand: [0.24, 0.253, 0.292],
+    arm: [0.2, 0.21, 0.25],
     fleck: [0.5, 0.52, 0.56],
     back: [0.07, 0.075, 0.093],
     body: [0.105, 0.114, 0.14],
   },
   // spread: black all over, so the neck shines the more
   spread: DARK,
-  // ash-red: brick where a blue-bar is black, and no band on a pale tail
+  // ash-red: brick laced with a paler red where a checker is black and grey, and no band on a pale tail
   red: {
     wing: [
-      [0.56, 0.47, 0.43],
-      [0.5, 0.36, 0.31],
+      [0.225, 0.05, 0.028],
+      [0.3, 0.09, 0.055],
     ],
-    bar: [0.2, 0.042, 0.024],
+    fleck: [0.5, 0.27, 0.205],
+    bar: [0.19, 0.036, 0.02],
     flight: [
-      [0.5, 0.42, 0.38],
-      [0.4, 0.27, 0.215],
+      [0.52, 0.45, 0.42],
+      [0.42, 0.31, 0.27],
     ],
-    hand: [0.52, 0.42, 0.375],
+    hand: [0.56, 0.49, 0.46],
+    arm: [0.4, 0.21, 0.165],
+    tips: [0.36, 0.25, 0.21],
     under: [0.68, 0.64, 0.61],
-    back: [0.42, 0.28, 0.25],
-    body: [0.3, 0.16, 0.135],
+    back: [0.2, 0.055, 0.047],
+    body: [0.2, 0.07, 0.062],
     rump: [0.68, 0.64, 0.61],
     tail: [0.62, 0.57, 0.54],
-    head: [0.17, 0.07, 0.058],
+    head: [0.125, 0.042, 0.04],
     neck: [
-      [0.2, 0.035, 0.07],
-      [0.17, 0.055, 0.045],
+      [0.165, 0.02, 0.06],
+      [0.125, 0.03, 0.038],
     ],
     eye: [0.8, 0.25, 0.02],
     beak: [0.3, 0.2, 0.165],
@@ -108,9 +118,8 @@ const PATCHES = [
     [9.4, 0.2, 21.8, 1.9],
   ],
   WING_PATCHES = [
-    [4.4, 6, 14.8, 3],
-    [2.2, 9.6, 14.8, 2.3],
-    [-3.4, 13, 14.8, 1.6],
+    [3, 5.4, 14.8, 2.9],
+    [1.6, 9.4, 14.8, 2],
   ]
 /** How white the pied bird is here, 0..1. */
 function white([x, y, z], tag) {
@@ -125,23 +134,41 @@ function fleck(u, w) {
   const row = Math.floor(u)
   return ss(0.38, 0.23, Math.hypot(u - row - 0.5, ((w + (row & 1 ? 0.5 : 0)) % 1) - 0.5))
 }
-/** Leading and trailing edge of the open wing, x at distance y from the middle of the back. */
-const lead = (y) => (y < 14 ? mix(4.6, 8.2, ss(3, 14, y)) : 8.2 - 11 * ((y - 14) / 19) ** 1.9),
-  trail = (y) => (y < 15 ? mix(-9.4, -8, ss(4, 15, y)) : mix(-8, -5.2, ((y - 15) / 18) ** 1.2))
 const m = model({
   fur: 0.75,
   soft: 1.7,
   ao: 1,
   kinds: Object.keys(KINDS),
-  paint(p, n, tag, group, kind) {
-    const K = KINDS[kind],
-      o = coat(p, n, tag, K)
+  paint(p, n, tag, group, kind, at) {
+    const K = KINDS[kind]
+    if (tag === 'wing') return { c: feather(at, K), gloss: 0.2 }
+    const o = coat(p, n, tag, K)
     if (K.white && !['eye', 'beak', 'cere', 'foot'].includes(tag))
       o.c = C(o.c, C(WHITE, [0.6, 0.6, 0.61], 0.5 * noise(p[0] * 0.8, p[1] * 0.8, p[2] * 0.8)), white(p, tag))
     return o
   },
   shape,
 })
+/**
+ * The open wing, by feather. Smooth, with no fur: s runs from a feather's root to its tip, e is 1 on the front edge, which lies on top,
+ * and -1 on the rear one, which is in the shade of the next feather.
+ */
+function feather({ part, i, s, e, mid }, K) {
+  const covert = part === 'greater' || part === 'median' || part === 'lesser'
+  let c = K.wing[0]
+  if (part === 'under') c = C(K.under, K.tips, 0.3 * s)
+  if (part === 'primary') c = C(C(K.hand, K.tips, ss(0.4, 0.9, s)), K.tips, i === 0 ? 0.5 : 0)
+  if (part === 'secondary') {
+    c = C(K.arm, K.tips, ss(0.8, 0.83, s))
+    if (i > 2 && s > 0.4 && s < 0.66) c = K.bar
+  }
+  if (part === 'hand covert') c = C(K.wing[0], K.hand, 0.7)
+  if (part === 'greater' && s > 0.45 && i > 1) c = K.bar
+  if (K.fleck && covert && e > 0 && s > 0.45 && s < 0.75) c = K.fleck
+  // a pied bird is white or dark by the whole feather
+  if (K.white) c = C(c, WHITE, white(mid, 'wing'))
+  return c.map((v) => v * (e < 0 ? 0.55 : 0.86))
+}
 function coat(p, n, tag, K) {
   const [x, y, z] = p,
     a = Math.abs(y),
@@ -168,22 +195,6 @@ function coat(p, n, tag, K) {
     if (!K.fleck) c = C(c, K.bar, Math.max(b1 * ss(16.4, 15.6, z), b2))
     c = C(c, C(...K.flight, nz), ss(9.4, 10.4, v))
     return { c, fur: 0.16, dir: [-1, 0, -0.15], gloss: 0.18 }
-  }
-  if (tag === 'wing') {
-    const v = clamp((lead(y) - x) / (lead(y) - trail(y))),
-      q = y < 14.5 ? (y * 0.72) % 1 : (((Math.atan2(x + 9, y - 6) * 11) % 1) + 1) % 1,
-      vane = ss(0.36, 0.5, Math.abs(q - 0.5)),
-      tip = ss(17, 31, y + 5 * v)
-    if (n[2] < -0.2) return { c: C(K.under, K.flight[1], ss(0.78, 1, v) * 0.6 + tip * 0.5), fur: 0.1, dir: [-1, 0.2, 0], gloss: 0.12 }
-    let c = C(...K.wing, 0.5 * nz)
-    if (K.fleck) c = C(c, K.fleck, fleck((lead(y) - x) / 3, y / 3) * ss(0.72, 0.62, v) * ss(16, 14, y))
-    const b1 = ss(0.4, 0.44, v) * ss(0.55, 0.51, v) * ss(13, 11, y),
-      b2 = ss(0.66, 0.7, v) * ss(0.85, 0.81, v) * ss(17.5, 15.5, y)
-    c = C(c, C(K.hand, K.flight[0], tip), ss(13, 17, y) * ss(0.1, 0.35, v + 0.3 * tip))
-    if (!K.fleck) c = C(c, K.bar, Math.max(b1, b2))
-    c = C(c, C(...K.flight, nz), ss(0.87, 0.95, v))
-    c = C(c, K.flight[0], vane * 0.4 * ss(0.45, 0.8, v))
-    return { c, fur: 0.1, dir: [-1, 0.3, 0], gloss: 0.2 }
   }
   if (tag === 'thigh') return { c: C(K.body, K.back, 0.3 * nz), fur: 0.5 * ss(5.2, 7, z), dir: [-0.4, 0, -1], gloss: 0.1 }
   // trunk and neck: the neck shot with green above and purple below, a pale rump
@@ -289,20 +300,5 @@ for (const k of [-1, 1])
       .cone('body', [-5, 2.0 * k, 14.3], [-13.5, 0.85 * k, 13.9], 2.15, 1.0, { tag: 'fold' })
       .cone('body', [-13, 0.95 * k, 13.9], [-17, 0.7 * k, 13.4], 1, 0.55, { tag: 'fold' }),
   )
-// The arm and the hand meet at y = 14: h must put no grid line there, or the join opens into a crack.
-m.part({ h: 1.17, k: 1, group: 'wing' }, (s) => {
-  const d = (x, y, z) => {
-    const tip = y > 15 ? 1.5 * Math.abs(Math.sin((y - 15) * 0.62)) : 0.4 * Math.abs(Math.sin(y * 0.9)),
-      v = clamp((lead(y) - x) / (lead(y) - trail(y))),
-      zc = 14.4 + 0.9 * Math.sin(Math.PI * Math.min(1, v * 1.2)) - 0.4 * v - 0.018 * Math.max(0, y - 16) ** 1.4
-    return Math.max((x - lead(y)) * 0.8, (trail(y) + tip - x) * 0.85, y - 32.6, 2.4 - y, Math.abs(z - zc) - 0.92)
-  }
-  s.fn('wing', [0, 8.4, 14.4], 16, (x, y, z) => Math.max(d(x, y, z), y - 14), { tag: 'wing' }).fn(
-    'hand',
-    [0, 22.5, 14.4],
-    16,
-    (x, y, z) => Math.max(d(x, y, z), 14 - y),
-    { tag: 'wing', k: 0 },
-  )
-})
+m.made({ group: 'wing' }, openWing())
 export default m
