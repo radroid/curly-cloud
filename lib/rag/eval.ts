@@ -29,6 +29,8 @@ export interface EvalCase {
   mustCite?: boolean
   /** Retrieval depth to score (default 8). */
   k?: number
+  /** The date the clone is told, YYYY-MM-DD (default today). */
+  today?: string
   notes?: string
 }
 
@@ -46,6 +48,7 @@ export const EvalCaseSchema = z.object({
   mustNotMatch: z.array(z.string().min(1).max(300)).max(20).optional(),
   mustCite: z.boolean().optional(),
   k: z.number().int().min(1).max(50).optional(),
+  today: z.iso.date().optional(),
   notes: z.string().max(2000).optional(),
 })
 
@@ -148,7 +151,7 @@ export async function runEvalCase(env: AppEnv, c: EvalCase, opts: { rerank?: boo
     if (c.kind !== 'retrieval') {
       // Eval histories come from the admin, so their assistant turns are signed as if the clone said them.
       const signed = await signTurns(turnSecret(env), messages)
-      const a = await collectAnswer(env, { messages: signed, channel: 'studio', clientId: 'eval' }, { log: false, retrieve: { rerank: opts.rerank } })
+      const a = await collectAnswer(env, { messages: signed, channel: 'studio', clientId: 'eval' }, { log: false, retrieve: { rerank: opts.rerank }, today: c.today ? new Date(c.today) : undefined })
       result.answer = {
         text: a.text,
         cited: a.cited,

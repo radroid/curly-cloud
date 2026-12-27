@@ -54,6 +54,8 @@ export interface AnswerInternals {
   /** Write a chat_logs row (default true). Evals turn this off. */
   log?: boolean
   retrieve?: RetrieveOptions
+  /** The date the clone is told (default now). Evals pin it so "recently" keeps one right answer. */
+  today?: Date
 }
 
 export async function getPersonaText(db: D1Database): Promise<string | null> {
@@ -197,7 +199,7 @@ export async function* runAnswer(env: AppEnv, req: AnswerRequest, internals: Ans
 
   const llm = internals.llm ?? getLlm(env)
   const system = buildSystemPrompt(persona)
-  const messages = buildMessages(turns, context, req.channel)
+  const messages = buildMessages(turns, context, req.channel, internals.today)
   const { protectedTexts, allowTexts } = guardTexts(context, system.stable)
   const guard = createVerbatimGuard(buildGuardIndex(protectedTexts, { allowTexts }), { forbidden: PROMPT_MARKERS })
   const citations = createCitationFilter(sources.length)

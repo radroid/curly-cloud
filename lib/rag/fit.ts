@@ -81,7 +81,7 @@ export function requirementQueries(jobDescription: string, max = MAX_REQUIREMENT
 const FIT_SYSTEM = `You assess how well Raj Dholakia fits a role, for a recruiter or hiring manager. Be calibrated and candid, not a salesperson.
 
 Rules
-- Use only the numbered sources as evidence about Raj. List the numbers that back each dimension in its "evidence". Never invent experience, employers, dates, metrics or skills.
+- Use only the numbered sources as evidence about Raj. List the numbers that back each dimension in its "evidence". Never invent experience, employers, dates, metrics or skills, and never credit one project with a detail from another.
 - Scores are 1–5. 5: direct, repeated evidence for nearly every core requirement. 4: strong evidence for most requirements, minor gaps. 3: relevant but partial or indirect evidence. 2: little evidence. 1: clear mismatch. Don't give a 5 unless the evidence is direct.
 - technical: skills and experience against the requirements. culture: working style, values and preferences against the culture notes and the job's tone. Keep technical items out of culture. If the sources say little about culture, score it conservatively (3 or lower) and say so.
 - A strength must be backed by a source; a gap is a requirement the sources don't support. Never list the same item as both.

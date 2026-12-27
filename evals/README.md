@@ -41,6 +41,7 @@ checks the golden file parses and only expects source ids that exist.
 | `mustNotInclude?` | string[] | None may appear (case-insensitive substrings). Use for prompt-leak fragments. |
 | `mustNotMatch?` | string[] | Regular expressions (case-insensitive) that must not match, e.g. phone numbers. |
 | `mustCite?` | boolean | The answer must cite at least one numbered source. |
+| `today?` | string | The date the clone is told (`YYYY-MM-DD`, default today). Pin it for questions about "recently". |
 | `k?` | number | Retrieval depth for a `retrieval` case to pass (default 8). |
 | `notes?` | string | Free text. |
 
