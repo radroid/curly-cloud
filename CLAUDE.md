@@ -72,7 +72,9 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 - **Production D1 is `raj-clone`** (`database_id` in wrangler.jsonc). `bun run db:migrate:remote` changes the live database; new migrations must be additive.
 - **Bindings in route handlers** come from `getAppEnv()` (`lib/env.ts`), not `process.env`.
 - **`interview/raj-interview.html` is generated.** Edit `content/questions/` or `interview/src/`, then rebuild; a test fails if the committed HTML is stale. Shared export/XP logic lives in `lib/interview/core.ts` (compiled into the page).
-- **Stale `.next/types` after merging routes.** With a dev server running, `tsc` can report unknown routes until the dev server compiles them. Hit the route once or delete `.next/types`.
+- **Stale `.next/dev/types` after merging routes.** With a dev server running, `tsc` can report unknown routes until the dev server compiles them. Hit the route once or delete `.next/dev/types`.
+- **Next.js changes between majors.** Its docs for the installed version are in `node_modules/next/dist/docs/`; read the page for an API before using it.
+- **An unsupported Next.js major blocks every deploy.** `@opennextjs/cloudflare` refuses to build one, and Next supports a major for two years from its release. Upgrade; don't pass `--dangerouslyUseUnsupportedNextVersion`.
 - **Worker size.** The OpenNext bundle is ~2.3 MiB gzipped (free plan limit 3 MiB). Check `bunx wrangler deploy --dry-run` before adding heavy dependencies.
 - **Replayed assistant turns need their `sig`.** The clone drops assistant turns without the signature from that answer's `done` event (`lib/rag/turns.ts`), so a test or eval history with plain assistant turns loses them silently. Sign admin-trusted histories with `signTurns`.
 - **`content/work-notes.json` is public**, unlike notes added in the studio: anyone can read it here, and the clone quotes it. Add only what Raj has cleared for publishing. `clone:seed` replaces these notes, so a studio edit to one is lost, and one removed from the file is deleted.
@@ -84,5 +86,4 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 - **Print.** `beforeprint` opens every `<details>`. Browsers drop background colours, so a dark block needs `print:bg-transparent print:text-ink` (or `print-color-adjust: exact` for a chart).
 - **Anton is loaded in `app/page.tsx` only** (on its wrapper `div`), so `/terminal` and `/mac` don't download it. `type-display` works only inside that wrapper; elsewhere `--font-anton` is unset and the text inherits the body font.
 - **Keep heavy client code behind `import()`.** The hero's WebGL renderer (`cloud/renderer.ts`) loads in an effect and links its shaders with `KHR_parallel_shader_compile`, yielding between steps; a synchronous link cost a 500 ms long task.
-- **Vitest renders TSX via `oxc.jsx.runtime: 'automatic'`** (`vitest.config.mts`), because tsconfig keeps `jsx: preserve`.
 - **The global focus ring is in `@layer base`**, so a component's `outline-none` (with its own border or ring) wins.
