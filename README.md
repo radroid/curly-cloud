@@ -5,6 +5,7 @@ Raj Dholakia's AI-Engineer resume, with an AI clone of Raj built in.
 | Where | What |
 |-------|------|
 | `/` | The interactive resume. A point-cloud portrait opens it, and each bright point is a source the clone can cite. Numbers are drawn as charts and the work history as a timeline. Every line is a citable source: a citation opens it and lights it up. It also has a skill filter, a role-fit check and setup instructions for agents. Motion comes in High, Medium and Saver tiers and respects reduced motion. |
+| `/resume` | The resume built around "How well do we match?": paste a job description, or pick a role and describe the team, for a percentage with its evidence. Not linked or indexed yet; it takes over from `/` when the new homepage is ready. |
 | `/terminal` | The same information as a shell, which also teaches how a terminal works: commands, variables, quoting, pipes, `learn`. |
 | `/mcp` | An MCP server so a company's agent can interview the clone and assess fit (`ask_raj`, `assess_fit`, `get_profile`, `get_resume`, `list_topics`). |
 | `/llms.txt` | A plain-text brief for agents. |

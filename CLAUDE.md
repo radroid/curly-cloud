@@ -42,7 +42,7 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 ## Layout
 
 - `app/` — routes. `page.tsx` is the resume site, `terminal/`, `studio/`, `mac/`, `api/` (chat, fit, mcp, admin, auth).
-- `app/components/site/` — one file per section of `/` (`hero.tsx` + `cloud/`, `profile`, `numbers`, `work`, `builds`, …), plus `site-context.tsx` (citations, skill filter, the Ask panel) and the chrome (`top-bar`, `dock`, `boot`, `footer-bar`).
+- `app/components/site/` — one file per section of `/` (`hero.tsx` + `cloud/`, `profile`, `numbers`, `work`, `builds`, …), plus `site-context.tsx` (citations, skill filter, the Ask panel) and the chrome (`top-bar`, `dock`, `boot`, `footer-bar`). `match/` is the "How well do we match?" flow that opens `/resume`; the score itself is `lib/match/score.ts`.
 - `lib/` — server and shared modules: `rag/`, `llm/`, `mcp/`, `auth/`, `security/`, `db/`, `shell/`, `client/`.
 - `content/` — public data: `resume.ts` (single source for site, terminal, MCP, public corpus), `work-notes.json` (public notes the clone and MCP can quote), `topics.ts`, `questions/`.
 - `interview/raj-interview.html` — standalone interview stack. Answers export to `private/` (gitignored).
@@ -84,6 +84,7 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 - **Every resume line renders exactly once**, under its `resumeAnchor` id (`anchors.test.ts`). Jump to one with `focusAnchor` (`site-context.tsx`): it opens ancestor `<details>` and `data-opens` targets, scrolls, then sets `data-flash`. Anything collapsible that can hide a line must be a `<details>` or declare `data-opens`.
 - **Every number on `/` comes from `content/resume.ts`.** The stats, numbers, work, builds and community tests fail if a figure on screen isn't in the resume. Change the resume (with Raj's approval), not the component.
 - **Print.** `beforeprint` opens every `<details>`. Browsers drop background colours, so a dark block needs `print:bg-transparent print:text-ink` (or `print-color-adjust: exact` for a chart).
-- **Anton is loaded in `app/page.tsx` only** (on its wrapper `div`), so `/terminal` and `/mac` don't download it. `type-display` works only inside that wrapper; elsewhere `--font-anton` is unset and the text inherits the body font.
+- **`RAJ_WAYS` and the typical roles in `content/match.ts` are Raj's own answers.** Only he changes them, and the repo is public, so nothing private goes there.
+- **Anton is loaded in `app/page.tsx` and `app/resume/page.tsx` only** (on the wrapper `div`), so `/terminal` and `/mac` don't download it. `type-display` works only inside that wrapper; elsewhere `--font-anton` is unset and the text inherits the body font.
 - **Keep heavy client code behind `import()`.** The hero's WebGL renderer (`cloud/renderer.ts`) loads in an effect and links its shaders with `KHR_parallel_shader_compile`, yielding between steps; a synchronous link cost a 500 ms long task.
 - **The global focus ring is in `@layer base`**, so a component's `outline-none` (with its own border or ring) wins.
