@@ -4,7 +4,7 @@ Raj Dholakia's AI-Engineer resume, with an AI clone of Raj built in.
 
 | Where | What |
 |-------|------|
-| `/` | The front door: a raccoon on King Street that chases the street food you toss it, by day and by night, then who Raj is and what's live. |
+| `/` | The front door: a raccoon on King Street that chases the street food you toss it, by day and by night, in the weather Toronto has right now (data source: [Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/licence/readme_en)), then who Raj is and what's live. |
 | `/resume` | The interactive resume. It opens on "How well do we match?": paste a job description, or pick a role and describe the team, for a percentage with its evidence. Numbers are drawn as charts and the work history as a timeline. Every line is a citable source: a citation opens it and lights it up. It also has a skill filter, the Ask panel and setup instructions for agents. Motion comes in High, Medium and Saver tiers and respects reduced motion. |
 | `/terminal` | The same information as a shell, which also teaches how a terminal works: commands, variables, quoting, pipes, `learn`. |
 | `/mcp` | An MCP server so a company's agent can interview the clone and assess fit (`ask_raj`, `assess_fit`, `get_profile`, `get_resume`, `list_topics`). |

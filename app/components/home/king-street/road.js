@@ -47,18 +47,28 @@ export const FS_DAYLIT = (rails, extra) =>
   `
 in vec2 v_uv;out vec4 o;uniform sampler2D u_bed,u_sim;uniform float u_t;uniform vec3 u_amb,u_sunc,u_L;uniform vec4 u_car[5];uniform vec3 u_ce;uniform int u_nc;
 ${extra}
-uniform vec4 u_hb,u_ball[10],u_tl;uniform vec2 u_hd;uniform vec3 u_hc,u_wc;uniform int u_nb;uniform float u_win;
+uniform vec4 u_hb,u_ball[10],u_tl;uniform vec2 u_hd;uniform vec3 u_hc,u_wc;uniform int u_nb;uniform float u_win,u_wet,u_snow;uniform sampler2D u_trod;
 /** One headlight on the road, less whatever the animal and its food keep off it. */
 float head(vec2 p,float k){vec2 n=vec2(-u_hd.y,u_hd.x),r=p-u_hb.xy;float f=dot(r,u_hd),q=(dot(r,n)-k*30.)/(f*.25+8.);if(f<=0.||q*q>7.)return 0.;float b=u_hb.w*exp(-q*q)*smoothstep(-4.,24.,f)/(1.+f*f/36000.);
  vec3 A=vec3(u_hb.xy+n*k*30.,u_hb.z),D=vec3(p,0.)-A;float l=dot(D,D),o=1.;for(int i=0;i<10;i++){if(i>=u_nb)break;vec3 c=u_ball[i].xyz-A;float t=clamp(dot(c,D)/l,0.,1.);if(t>.995)continue;float s=1.+.35*(1.-t);o*=smoothstep(u_ball[i].w*.55,u_ball[i].w*1.15*s,length(c-D*t));}return b*o;}
-vec3 sky(vec2 e){float cl=smoothstep(.42,.72,fbm(e*.0075+vec2(u_t*.006,2.)));vec3 c=mix(vec3(.2,.38,.74),vec3(.92,.93,.95),cl);return mix(c,vec3(.011,.015,.03),u_nt)*(1.-.75*wire(e+60.));}
+vec3 sky(vec2 e){float cl=smoothstep(.42,.72,fbm(e*.0075+vec2(u_t*.006,2.)));vec3 c=mix(vec3(.2,.38,.74),vec3(.92,.93,.95),cl);c=mix(c,vec3(.4,.43,.47)*(.35+cl),u_wet);return mix(c,vec3(.011,.015,.03)*(1.+u_wet),u_nt)*(1.-.75*wire(e+60.));}
+/** How deep the snow lies, 0 to 1: thin where people cross and wheels run, none on the rails, and trodden down by paws. */
+float trod(vec2 p){return texture(u_trod,uvOf(p)).r;}
+float lies(vec2 p){float y=lane(p),n=vn(p*.12)-.5,a=abs(abs(y)-33.)+5.*n,b=abs(abs(y+150.)-33.)+5.*n,rail=min(smoothstep(4.,17.,a),smoothstep(4.,17.,b));
+ float walk=smoothstep(296.,322.,p.x+.28*y+16.*n)*(1.-smoothstep(424.,452.,p.x+.28*y+16.*n));
+ return clamp((fbm(p*.019+3.)*1.05+.24*fbm(p*.14)+.16*fbm(p*.6)-.19-.2*walk)*mix(.25,1.,rail),0.,1.);}
+
 float Bh(vec2 p){return texture(u_bed,uvOf(p)).a;}float S(vec2 p){return texture(u_sim,uvOf(p)).r;}
 float rb(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 void main(){vec2 p=wp(v_uv);float e=.55;vec4 b=texture(u_bed,uvOf(p));rails(p);float steel=steelM();
  vec2 gh=vec2(Bh(p+vec2(e,0))-Bh(p-vec2(e,0)),Bh(p+vec2(0,e))-Bh(p-vec2(0,e)))/(2.*e);
  vec2 gs=vec2(S(p+vec2(2,0))-S(p-vec2(2,0)),S(p+vec2(0,2))-S(p-vec2(0,2)))*.25+.004*vec2(sin(p.x*.16+p.y*.07+u_t*1.3),sin(p.y*.19-p.x*.05-u_t*1.1));
- float dep=.418-b.a,w=smoothstep(.0,.022,dep),damp=smoothstep(-.05,.0,dep);
- vec3 al=b.rgb*b.rgb;if(w>0.){vec3 r=texture(u_bed,uvOf(p+gs*13.)).rgb;al=mix(al,r*r*.6*exp(-max(dep,0.)*vec3(5.,3.6,3.)),w);}al*=mix(1.,.55,damp*(1.-w));
+ float dep=.418-b.a,w=smoothstep(.0,.022,dep),damp=smoothstep(-.05,.0,dep),cov=0.,film=0.,rim=0.;
+ if(u_wet>0.){float q=fbm(p*.0105+vec2(4.,9.))+.05*vn(p*.09)+.03*vn(p*.35)-.2*steel;float pud=smoothstep(.525,.555,q);film=u_wet;rim=pud*(1.-smoothstep(.555,.6,q))*u_wet;w=max(w,pud*u_wet);w=max(w,gv*u_wet*.8);damp=max(damp,u_wet);}
+ if(u_snow>0.){cov=smoothstep(.3,.56,lies(p))*(1.-gv)*(1.-.8*steel)*u_snow;cov*=1.-.72*trod(p);w*=1.-cov;}
+ vec3 al=b.rgb*b.rgb;if(w>0.){vec3 r=texture(u_bed,uvOf(p+gs*13.)).rgb;al=mix(al,r*r*.6*exp(-max(dep,0.)*vec3(5.,3.6,3.)),w);}al*=mix(1.,.55,damp*(1.-w))*mix(1.,.82,film)*(1.-.45*rim);
+ if(u_snow>0.){float d=.7,tx=trod(p+vec2(d,0.))-trod(p-vec2(d,0.)),ty=trod(p+vec2(0.,d))-trod(p-vec2(0.,d));vec3 sn=vec3(.72,.76,.84)*(.84+.2*fbm(p*.11))*(.95+.08*vn(p*1.7));al=mix(al*mix(1.,.62,u_snow),sn*(1.-.35*trod(p)),cov);steel*=1.-.6*cov;
+  vec2 g2=vec2(lies(p+vec2(1.5,0.))-lies(p-vec2(1.5,0.)),lies(p+vec2(0.,1.5))-lies(p-vec2(0.,1.5)));gh=mix(gh,g2*.16*(1.-cov*.6)-vec2(tx,ty)*.05+.01*(vec2(vn(p*.9),vn(p*.9+7.))-.5),smoothstep(0.,.4,cov));}
  vec3 n=normalize(vec3(-gh*mix(15.,2.,steel),1.)),nw=normalize(vec3(-gs*2.2,1.));n=normalize(mix(n,nw,w));vec3 L=normalize(u_L);
  vec2 off=-L.xy/L.z;float sh=1.-.62*wire(p),ao=1.,wg=0.;
  for(int i=0;i<5;i++){if(i>=u_nc)break;float cs=cos(u_car[i].z),sn=sin(u_car[i].z);vec2 q=p-u_car[i].xy,be=vec2(u_car[i].w,u_ce.y);float bx=1e4;vec2 l=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);ao*=mix(.2,1.,smoothstep(-8.,26.,rb(l,be,16.)));if(u_win>0.){float ds=max(abs(l.y)-u_ce.y,0.);wg+=smoothstep(12.+ds*.4,-14.-ds*.4,abs(l.x)-be.x+18.)*mix(.8+.3*cos(l.x*.093+u_car[i].w),.8,smoothstep(0.,46.,ds))*exp(-ds/38.)*smoothstep(-6.,8.,ds);}
@@ -68,8 +78,11 @@ void main(){vec2 p=wp(v_uv);float e=.55;vec4 b=texture(u_bed,uvOf(p));rails(p);f
  vec3 hv=normalize(L+vec3(0,0,1.));float ph=max(dot(n,hv),0.);
  c+=steel*(sky(p*1.4+n.xy*60.)*.10*ao+u_sunc*sh*(.04+.12*hd)*(.4+.9*vn(vec2(A*2.,p.x*.021+p.y*.013)))*pow(ph,3.));
  c+=u_sunc*sh*.035*pow(ph,10.)*(1.-steel)*(1.-w);
- c+=sky(p+nw.xy*95.)*w*.34*mix(.6,1.,ao)+u_sunc*sh*w*.9*pow(max(dot(nw,normalize(L+vec3(.0,.0,1.02))),0.),260.);
- c+=u_sunc*.05*(1.-smoothstep(.0,.007,abs(dep-.006)))*(.4+.6*vn(p*.2));
+ float tilt=clamp(1.+dot(gs,vec2(.62,.78))*9.,.15,3.);
+ c+=sky(p+nw.xy*95.)*w*mix(.34,.2*tilt*(1.-.6*rim),film)*mix(.6,1.,ao)+u_sunc*sh*w*.9*pow(max(dot(nw,normalize(L+vec3(.0,.0,1.02))),0.),260.);
+ // rain: a film of water over the concrete that catches the lamp, the headlights and a little sky
+ if(film>0.){float dry=film*(1.-w)*(1.-steel*.5);float lp=u_nt*pool(p),gr=.3+.9*vn(p*vec2(.9,1.6));c+=dry*(sky(p+n.xy*40.)*.045+u_sunc*sh*lp*lp*.3*pow(ph,5.)*gr+ex*.16*pow(ph,2.)*gr);c+=w*film*(ex*.5*tilt+u_sunc*sh*lp*.34*tilt*tilt);}
+ c+=u_sunc*.05*(1.-smoothstep(.0,.007,abs(dep-.006)))*(.4+.6*vn(p*.2))*(1.-u_snow);
  o=vec4(c,1);}`
 
 /** Bed + daylight ground for a scene; returns { paint, dispose }. */
@@ -93,6 +106,9 @@ export function ground(E, name, bedFS, litFS, vals) {
           u_car: none,
           u_ce: [0, 0, 0],
           u_nc: 0,
+          u_wet: 0,
+          u_snow: 0,
+          u_trod: E.a.t,
           ...E.def.night,
           ...vals?.(),
         },

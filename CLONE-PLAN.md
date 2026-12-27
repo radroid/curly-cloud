@@ -19,7 +19,7 @@
 | D8 | Evals: retrieval hit@k/MRR, answer faithfulness, refusal probes | `evals/`, `bun run clone:eval` |
 | D9 | The 1984 Mac desktop preserved at `/mac` | `app/mac` |
 | D10 | "How well do we match?": what the resume opens on | `/resume`, `lib/match`, `content/match.ts` |
-| D11 | Front door: a live scene of King Street, who Raj is, what's live | `/`, `app/components/home`, `content/projects.ts` |
+| D11 | Front door: a live scene of King Street, who Raj is, what's live | `/`, `app/components/home`, `lib/street.ts`, `content/projects.ts` |
 
 ## 2. Privacy model (non-negotiable)
 

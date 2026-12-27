@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motionOff } from '@/app/lib/motion'
 import { PAGE_COLOR, currentTheme, pickTheme, type Theme } from '@/app/lib/theme'
 import { useTheme } from '@/app/lib/use-theme'
+import { isLook, pickLook, still, type Look } from '@/lib/street'
 import type { KingStreetStage } from './king-street/mount'
 
 // Bump the version when the file changes: a returning visitor's browser may hold the old one.
@@ -13,10 +14,17 @@ const HINT = 'Tap the road to toss some street food. Tap the streetcar to clear 
 const NOT_LOADED = 'The scene didn’t load. Reload the page to try again.'
 const NOT_DRAWN = 'This browser can’t run the scene, so here’s a picture of it.'
 
-const PICTURE = 'A raccoon on King Street in Toronto, seen from above, with a streetcar passing.'
+const PICTURE: Record<Look, string> = {
+  clear: 'A raccoon on King Street in Toronto, seen from above, with a streetcar passing.',
+  fall: 'A raccoon on King Street in Toronto, seen from above, with a streetcar passing and maple leaves on the road.',
+  rain: 'A raccoon on King Street in Toronto in the rain, seen from above, with a streetcar passing.',
+  snow: 'A raccoon on King Street in Toronto in light snow, seen from above, with a streetcar passing.',
+}
 
-// The scene's first moment, by day and by night. scripts/king-street/posters.mjs takes them.
-const POSTER = 'bg-[url(/scene/king-street-day.webp?v=1)] night:bg-[url(/scene/king-street-night.webp?v=1)]'
+// The scene's first moment in today's weather, by day and by night: the server sends the right one, so it's right before any script runs.
+const POSTER = 'bg-(image:--street-day) night:bg-(image:--street-night)'
+const poster = (day: string, night: string): React.CSSProperties => ({ '--street-day': `url(${day})`, '--street-night': `url(${night})` }) as React.CSSProperties
+const TODAY = poster('/api/street/day', '/api/street/night')
 
 // The picked one is styled from the theme in CSS, so it's right before hydration too.
 const TIMES: { theme: Theme; label: string; text: string; line: string }[] = [
@@ -24,7 +32,25 @@ const TIMES: { theme: Theme; label: string; text: string; line: string }[] = [
   { theme: 'dark', label: 'Night', text: 'text-home-dim night:text-home-ink', line: 'border-transparent night:border-current' },
 ]
 
-type Mount = (canvas: HTMLCanvasElement, options: { still: boolean; dark: boolean }) => KingStreetStage
+type Mount = (canvas: HTMLCanvasElement, options: { still: boolean; dark: boolean; look: Look }) => KingStreetStage
+
+/** `/?look=rain` shows a look whatever the weather is. */
+function askedFor(): Look | null {
+  const look = new URLSearchParams(window.location.search).get('look')
+  return isLook(look) ? look : null
+}
+
+/** Today's look from the server, or by the season alone if it doesn't answer soon. */
+async function today(): Promise<Look> {
+  try {
+    const res = await fetch('/api/street', { signal: AbortSignal.timeout(3000) })
+    const { look } = (await res.json()) as { look?: string }
+    if (isLook(look)) return look
+  } catch {
+    // Offline, blocked or slow: the street still has a season.
+  }
+  return pickLook(null, new Date())
+}
 
 /** The engine with its models, or null on the server, whose build drops the import and so keeps the engine out of the Worker. */
 async function load(signal: AbortSignal): Promise<Mount | null> {
@@ -42,7 +68,7 @@ async function load(signal: AbortSignal): Promise<Mount | null> {
 
 /**
  * The homepage's scene: a raccoon on King Street, live in WebGL, with a switch for day and night.
- * The server sends a picture of its first moment. The live scene fades in over it, or, with motion
+ * It has Toronto's season and weather (lib/street.ts). The server sends a picture of its first moment. The live scene fades in over it, or, with motion
  * off, waits for a tap and then moves only for a while.
  */
 export function KingStreet(): React.ReactNode {
@@ -53,20 +79,25 @@ export function KingStreet(): React.ReactNode {
   /** A tap that came before the scene was ready, as fractions of the picture. */
   const early = useRef<[number, number] | null>(null)
   const [state, setState] = useState<'waiting' | 'live' | 'not-loaded' | 'not-drawn'>('waiting')
+  const [look, setLook] = useState<Look>('clear')
+  const [asked, setAsked] = useState<Look | null>(null)
 
   useEffect(() => {
     const el = canvas.current
     if (!el) return
     const gone = new AbortController()
     let begun = false
+    const wanted = askedFor()
+    setAsked(wanted)
     begin.current = () => {
       if (begun) return
       begun = true
-      load(gone.signal).then(
-        (mount) => {
+      Promise.all([load(gone.signal), wanted ?? today()]).then(
+        ([mount, look]) => {
           if (!mount || gone.signal.aborted) return
+          setLook(look)
           try {
-            stage.current = mount(el, { still: motionOff(), dark: currentTheme() === 'dark' })
+            stage.current = mount(el, { still: motionOff(), dark: currentTheme() === 'dark', look })
           } catch (e) {
             console.error(e)
             setState('not-drawn')
@@ -108,12 +139,16 @@ export function KingStreet(): React.ReactNode {
   return (
     <section aria-label="King Street">
       <div className="relative">
-        <div aria-hidden className={`absolute inset-0 bg-cover ${POSTER} ${state === 'live' ? 'opacity-0 transition-opacity delay-700 duration-0' : ''}`} />
+        <div
+          aria-hidden
+          style={asked ? poster(still(asked, 'day'), still(asked, 'night')) : TODAY}
+          className={`absolute inset-0 bg-cover ${POSTER} ${state === 'live' ? 'opacity-0 transition-opacity delay-700 duration-0' : ''}`}
+        />
         <canvas
           ref={canvas}
           {...(failed
-            ? { role: 'img', 'aria-label': PICTURE }
-            : { role: 'button', tabIndex: 0, 'aria-label': `${PICTURE} Press to toss it some street food.` })}
+            ? { role: 'img', 'aria-label': PICTURE[look] }
+            : { role: 'button', tabIndex: 0, 'aria-label': `${PICTURE[look]} Press to toss it some street food.` })}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             tapEarly((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Engine, H, W, rng } from './engine'
 import { KING_STREET } from './street'
+import { LOOKS, weather } from './weather'
+import type { Look } from '@/lib/street'
 
 /** Stands in for WebGL and canvas drawing: every call succeeds and draws nothing. */
 function noDrawing(answers: Record<string, unknown> = {}): any {
@@ -31,10 +33,11 @@ afterEach(() => {
 })
 
 /** The street, with a visitor who taps at random every `every` seconds. Returns what the scene did over `minutes`. */
-function watch({ minutes, every, dark }: { minutes: number; every: number; dark: boolean }) {
+function watch({ minutes, every, dark, look }: { minutes: number; every: number; dark: boolean; look: Look }) {
   const E: any = new Engine(canvas())
   E.models = models
   E.dark = dark
+  E.look = look
   E.setScene(KING_STREET)
   const { car, coon, flock, M } = E.sc
   const seen = { touching: 0, passes: 0, longestStop: 0, eaten: 0, pigeonsOnRaccoon: 0 }
@@ -65,14 +68,49 @@ function watch({ minutes, every, dark }: { minutes: number; every: number; dark:
 
 describe('King Street', () => {
   it.each([
-    { minutes: 10, every: 8, dark: false },
-    { minutes: 10, every: 26, dark: true },
-  ])('nothing runs into the raccoon, and the streetcar never waits for good ($every s between taps, dark: $dark)', (visit) => {
+    { minutes: 10, every: 8, dark: false, look: 'clear' as const },
+    { minutes: 10, every: 26, dark: true, look: 'clear' as const },
+    { minutes: 5, every: 12, dark: false, look: 'fall' as const },
+    { minutes: 5, every: 12, dark: true, look: 'rain' as const },
+    { minutes: 5, every: 12, dark: false, look: 'snow' as const },
+  ])('nothing runs into the raccoon, and the streetcar never waits for good ($look, $every s between taps, dark: $dark)', (visit) => {
     const seen = watch(visit)
     expect(seen.touching).toBe(0)
     expect(seen.pigeonsOnRaccoon).toBe(0)
     expect(seen.longestStop).toBeLessThan(40)
-    expect(seen.passes).toBeGreaterThan(10)
-    expect(seen.eaten).toBeGreaterThan(10)
+    expect(seen.passes).toBeGreaterThan(visit.minutes)
+    expect(seen.eaten).toBeGreaterThan(visit.minutes)
+  })
+})
+
+describe('fall leaves', () => {
+  // A leaf in the air is drawn over the streetcar, so one that is lower than the roof would show through it.
+  const ROOF = 88
+  const inside = (x: number) => x > 160 && x < 320
+
+  it('land around a waiting streetcar, not through it', () => {
+    const E: any = new Engine(canvas())
+    const light = { amb: [1, 1, 1], sun: [1, 1, 1] }
+    E.spr = []
+    const { leaves, step } = weather(E, LOOKS.fall, {
+      D: light,
+      up: (x, y) => [x, y, 1],
+      roof: inside,
+      top: ROOF,
+      lamp: () => 1,
+      beam: () => 0,
+      streaks: () => {},
+      raccoon: () => ({ x: -500, y: 0, v: 0 }),
+      wind: () => null,
+    })
+    for (const f of leaves) f.z = 100 + 5 * Math.random() * 40
+    let through = 0
+    for (let i = 0; i < 60 * 30; i++) {
+      E.t += 1 / 60
+      step(1 / 60)
+      through += leaves.filter((f) => inside(f.x) && f.z > 12 && f.z < ROOF).length
+    }
+    expect(through).toBe(0)
+    expect(leaves.filter((f) => f.z === 0).length).toBeGreaterThan(5)
   })
 })
