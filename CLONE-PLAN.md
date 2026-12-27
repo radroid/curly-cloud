@@ -92,7 +92,7 @@ send it back as `sig` on that assistant turn, and assistant turns without a vali
 | Route | Auth | Purpose |
 |-------|------|---------|
 | `POST /api/chat` | public, rate limited | Clone answer stream |
-| `POST /api/fit` | public, rate limited | Role-fit assessment (JSON) |
+| `POST /api/fit` | public, rate limited | Role-fit assessment (JSON): 1–5 scores, each requirement judged against the sources, and the match percentage |
 | `GET /api/profile` | public | Public profile + resume JSON (same data as `content/resume.ts`) |
 | `POST/GET/DELETE /mcp` | anonymous or `Authorization: Bearer rc_…` | MCP |
 | `GET /llms.txt` | public | Agent-facing description + MCP instructions |
@@ -103,10 +103,17 @@ Admin routes: `seed`, `ingest`, `sources` (list/get/patch/delete), `notes`, `log
 `keys` (list/create/revoke), `persona` (get/rebuild), `stats`, `debug/retrieve`, `debug/answer`, `eval/case`.
 
 ### 4.4 MCP tools
-`ask_raj(question)`, `assess_fit(role_title, job_description, company?, culture_notes?)`,
+`ask_raj(question)`, `assess_fit(role_title, job_description, company?, culture_notes?, team_style?)`,
 `get_profile()`, `get_resume(format)`, `list_topics()`. Resource `resume://raj-dholakia/ai-engineer`.
 Prompt `evaluate_candidate`. Server `instructions` explain that answers come from Raj's own words,
 are AI-generated, and cite sources.
+
+### 4.5 The match score
+The model only judges each requirement (`direct`, `partial`, `unknown`, `gap`) and names its sources; a
+yes with no real source is counted as `unknown`. `lib/match/score.ts` turns that into a percentage, the
+same way for the website, the terminal and `assess_fit`. Culture is distance from `RAJ_WAYS`
+(`content/match.ts`), and is left out below four axes. Unknowns count as zero now and are shown as what
+the score could become.
 
 ## 5. Module ownership (parallel build)
 

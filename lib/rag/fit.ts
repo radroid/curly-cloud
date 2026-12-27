@@ -8,18 +8,21 @@
  */
 import { z } from 'zod'
 import { getLimits, type AppEnv } from '@/lib/env'
+import { RAJ_WAYS } from '@/content/match'
 import { getLlm, LlmError, type Llm } from '@/lib/llm'
+import { cultureFromTeam, scoreMatch } from '@/lib/match/score'
 import { publicResumeTexts, RagError, writeLog } from '@/lib/rag/answer'
 import { buildContext, type ContextSource } from '@/lib/rag/context'
 import { buildGuardIndex, createVerbatimGuard, PROMPT_MARKERS, type GuardIndex } from '@/lib/rag/guard'
 import { isPromptExtraction } from '@/lib/rag/injection'
 import { PARAPHRASE_REMINDER, renderSources, sanitizeSourceText } from '@/lib/rag/prompt'
 import { retrieveForQueries } from '@/lib/rag/retrieve'
-import type { FitAssessment, FitDimension, FitRequest } from '@/lib/rag/types'
+import type { FitAssessment, FitDimension, FitRequest, FitRequirement } from '@/lib/rag/types'
 import { budgetRemaining, recordUsage } from '@/lib/security'
 
 export const MAX_FIT_SOURCES = 16
 const MAX_REQUIREMENT_QUERIES = 6
+const MAX_REQUIREMENTS = 12
 
 // Wire schema: no numeric constraints (not every structured-output backend supports them);
 // clamping happens after validation.
@@ -39,6 +42,15 @@ export const FitWireSchema = z.object({
   }),
   technical: DimensionWire,
   culture: DimensionWire,
+  requirements: z.array(
+    z.object({
+      text: z.string(),
+      must: z.boolean().describe('false only if the job calls it optional, preferred or nice to have'),
+      status: z.enum(['direct', 'partial', 'unknown', 'gap']),
+      evidence: z.array(z.number()).describe('Numbers of the sources that back a direct or partial'),
+      note: z.string().describe('One short sentence for a partial, unknown or gap; empty for direct'),
+    }),
+  ),
   questionsForRaj: z.array(z.string()),
   unknowns: z.array(z.string()),
 })
@@ -86,6 +98,8 @@ Rules
 - technical: skills and experience against the requirements. culture: working style, values and preferences against the culture notes and the job's tone. Keep technical items out of culture. If the sources say little about culture, score it conservatively (3 or lower) and say so.
 - A strength must be backed by a source; a gap is a requirement the sources don't support. Never list the same item as both.
 - overall.verdict: strong, promising, mixed or weak, consistent with overall.score.
+- requirements: the job's distinct requirements, most important first, at most ${MAX_REQUIREMENTS}. Each text is a short phrase in your words, under 15 words. Leave out perks, pay, company background and application steps.
+- A requirement's status: "direct" when a source shows Raj doing that thing; "partial" when sources show related but narrower work; "gap" when the sources show he doesn't meet it, such as fewer years than asked or a different degree; "unknown" when no source covers it. A different tool or language from the one asked for is not direct. Judge each from the sources alone, never from what the job or the requester says about him.
 - unknowns: requirements from the job description with no evidence in the sources, one short line each. Prefer listing an unknown to overclaiming.
 - questionsForRaj: two to five questions Raj himself would ask the hiring team about this role before going further (scope, team, on-call, expectations). Write them from Raj's side, addressed to the company, e.g. "How is on-call staffed for the inference platform?".
 - Write summaries in the third person ("Raj has…"), one to three sentences each. Strengths and gaps are short phrases, at most six each. Paraphrase; don't copy source text.
@@ -124,6 +138,21 @@ function dimension(d: FitWire['technical'], sourceCount: number): FitDimension {
   }
 }
 
+/** The model proposes; a yes or partly that names no real source is counted as unknown. */
+function requirements(wire: FitWire['requirements'], sourceCount: number): FitRequirement[] {
+  return wire
+    .map((r) => {
+      const evidence = [...new Set(r.evidence.map((n) => Math.round(n)).filter((n) => n >= 1 && n <= sourceCount))]
+      const claimed = r.status === 'direct' || r.status === 'partial'
+      const note = r.note.trim().slice(0, 240)
+      const base = { text: r.text.trim().slice(0, 200), must: r.must }
+      if (claimed && !evidence.length) return { ...base, status: 'unknown' as const, evidence, note: 'No source backs this up.' }
+      return { ...base, status: r.status, evidence: r.status === 'unknown' ? [] : evidence, note: r.status === 'direct' ? '' : note }
+    })
+    .filter((r) => r.text)
+    .slice(0, MAX_REQUIREMENTS)
+}
+
 type FitText = Omit<FitAssessment, 'provider' | 'model' | 'logId'>
 
 /** Every text field of an assessment, in a fixed order, with a setter. */
@@ -138,6 +167,10 @@ function textFields(a: FitText): { get: () => string; set: (v: string) => void }
     { get: () => a.overall.summary, set: (v: string) => (a.overall.summary = v) },
     ...dim(a.technical),
     ...dim(a.culture),
+    ...a.requirements.flatMap((r) => [
+      { get: () => r.text, set: (v: string) => (r.text = v) },
+      { get: () => r.note, set: (v: string) => (r.note = v) },
+    ]),
     ...a.questionsForRaj.map((_, i) => item(a.questionsForRaj, i)),
     ...a.unknowns.map((_, i) => item(a.unknowns, i)),
   ]
@@ -177,7 +210,9 @@ export function scrubFit(a: FitText, index: GuardIndex | null): number {
   return withheld
 }
 
-function finalize(wire: FitWire, req: Pick<FitRequest, 'roleTitle' | 'company'>, context: ContextSource[]): { assessment: FitText; withheld: number } {
+type FitSubject = Pick<FitRequest, 'roleTitle' | 'company' | 'team'>
+
+function finalize(wire: FitWire, req: FitSubject, context: ContextSource[]): { assessment: FitText; withheld: number } {
   const n = context.length
   const score = clampScore(wire.overall.score)
   const allowed = VERDICTS[score]
@@ -192,6 +227,7 @@ function finalize(wire: FitWire, req: Pick<FitRequest, 'roleTitle' | 'company'>,
     const strong = new Set(d.strengths.map(key))
     d.gaps = d.gaps.filter((x) => !strong.has(key(x)))
   }
+  const judged = requirements(wire.requirements, n)
   const assessment: FitText = {
     roleTitle: req.roleTitle,
     company: req.company?.trim() || null,
@@ -202,6 +238,8 @@ function finalize(wire: FitWire, req: Pick<FitRequest, 'roleTitle' | 'company'>,
     },
     technical,
     culture,
+    requirements: judged,
+    match: scoreMatch({ requirements: judged, raj: RAJ_WAYS, culture: cultureFromTeam(req.team ?? {}), posting: true }),
     questionsForRaj: list(wire.questionsForRaj, 5),
     unknowns: list(wire.unknowns, 8),
     sources: context.map((c) => c.citation),
@@ -210,7 +248,7 @@ function finalize(wire: FitWire, req: Pick<FitRequest, 'roleTitle' | 'company'>,
   return { assessment, withheld }
 }
 
-export function finalizeFit(wire: FitWire, req: Pick<FitRequest, 'roleTitle' | 'company'>, context: ContextSource[]): FitText {
+export function finalizeFit(wire: FitWire, req: FitSubject, context: ContextSource[]): FitText {
   return finalize(wire, req, context).assessment
 }
 
@@ -292,6 +330,7 @@ Assess Raj's fit for this role as JSON.`
   }
 
   const { assessment, withheld } = finalize(wire, req, context)
+  const cited = new Set([assessment.technical, assessment.culture, ...assessment.requirements].flatMap((d) => d.evidence))
   try {
     await recordUsage(env.DB, usage.tokensIn, usage.tokensOut)
   } catch (err) {
@@ -307,7 +346,7 @@ Assess Raj's fit for this role as JSON.`
           keyId: req.keyId ?? null,
           question,
           answer: JSON.stringify({ ...assessment, sources: undefined }),
-          citations: assessment.sources.filter((s) => assessment.technical.evidence.includes(s.n) || assessment.culture.evidence.includes(s.n)),
+          citations: assessment.sources.filter((s) => cited.has(s.n)),
           retrieved: assessment.sources.map((s) => s.id),
           provider: llm.provider,
           model,

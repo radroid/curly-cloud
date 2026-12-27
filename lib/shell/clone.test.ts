@@ -201,6 +201,11 @@ const ASSESSMENT: FitAssessment = {
   overall: { score: 4, verdict: 'promising', summary: 'Strong on retrieval and MCP.' },
   technical: { score: 4, summary: 'Deep RAG and eval work.', strengths: ['Built MCP servers'], gaps: ['No Kubernetes'], evidence: [1] },
   culture: { score: 3, summary: 'Likes ownership.', strengths: ['Leads teams'], gaps: [], evidence: [] },
+  requirements: [
+    { text: 'Build MCP servers', must: true, status: 'direct', evidence: [1], note: '' },
+    { text: 'Kubernetes', must: false, status: 'unknown', evidence: [], note: 'No source backs this up.' },
+  ],
+  match: { overall: 67, could: 100, work: 67, culture: null, axes: 0, band: 'partial' },
   questionsForRaj: ['Remote or hybrid?'],
   unknowns: ['Security clearance'],
   sources: [SOURCES[0]],

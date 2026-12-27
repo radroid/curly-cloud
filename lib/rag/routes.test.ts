@@ -45,6 +45,7 @@ beforeEach(async () => {
     overall: { score: 4, verdict: 'promising', summary: 'Good fit.' },
     technical: { score: 4, summary: 'RAG and MCP.', strengths: ['RAG'], gaps: [], evidence: [1] },
     culture: { score: 3, summary: 'Some evidence.', strengths: [], gaps: [], evidence: [] },
+    requirements: [{ text: 'RAG in production', must: true, status: 'direct', evidence: [1], note: '' }],
     questionsForRaj: [],
     unknowns: [],
   } })

@@ -22,6 +22,7 @@ const wire = (over: Partial<FitWire> = {}): FitWire => ({
   overall: { score: 9, verdict: 'weak', summary: 'Raj has shipped RAG and MCP work.' },
   technical: { score: 4.4, summary: 'Direct RAG and MCP evidence.', strengths: ['RAG', 'MCP'], gaps: ['Go'], evidence: [1, 2, 2, 99, 0] },
   culture: { score: -3, summary: 'Little evidence.', strengths: [], gaps: [], evidence: [] },
+  requirements: [],
   questionsForRaj: ['Is this role remote?'],
   unknowns: ['Kubernetes operators in Go'],
   ...over,
@@ -80,6 +81,44 @@ describe('fit assessment', () => {
     ] as Parameters<typeof finalizeFit>[2]
     const out = finalizeFit(wire({ overall: { score: 3, verdict: 'mixed', summary: priv } }), { roleTitle: 'X' }, ctx)
     expect(out.overall.summary).toBe('(withheld: ask Raj directly)')
+  })
+
+  describe('requirements and the match', () => {
+    const ctx = [
+      { citation: { n: 1, id: 'r', kind: 'resume', visibility: 'public', title: 'R', topic: null, anchor: null, snippet: null }, text: 'Built MCP servers.', visibility: 'public' },
+    ] as Parameters<typeof finalizeFit>[2]
+    const ask = (text: string, status: FitWire['requirements'][number]['status'], evidence: number[] = [], must = true) => ({ text, must, status, evidence, note: '' })
+
+    it('counts a yes with no real source as unknown', () => {
+      const out = finalizeFit(wire({ requirements: [ask('MCP servers', 'direct', [1]), ask('Kubernetes', 'direct', [7])] }), { roleTitle: 'X' }, ctx)
+      expect(out.requirements.map((r) => [r.status, r.evidence])).toEqual([
+        ['direct', [1]],
+        ['unknown', []],
+      ])
+      expect(out.match).toMatchObject({ overall: 50, could: 100, band: 'partial' })
+    })
+
+    it('scores culture from what the team says, and only when it says enough', () => {
+      const requirements = [ask('MCP servers', 'direct', [1])]
+      const some = finalizeFit(wire({ requirements }), { roleTitle: 'X', team: { place: 5, shipping: 1 } }, ctx)
+      expect(some.match).toMatchObject({ overall: 100, culture: null, band: 'strong' })
+      const clash = finalizeFit(wire({ requirements }), { roleTitle: 'X', team: { place: 5, shipping: 1, direction: 1, 'ai-use': 1 } }, ctx)
+      expect(clash.match).toMatchObject({ culture: 0, overall: 70, band: 'partial' })
+    })
+
+    it('gives no match when the text lists no requirements', () => {
+      expect(finalizeFit(wire(), { roleTitle: 'X' }, ctx).match).toBeNull()
+    })
+
+    it('withholds a requirement note that copies private text', () => {
+      const priv = [{ ...ctx[0], citation: { ...ctx[0].citation, visibility: 'private' as const }, text: FAKE_PRIVATE[0].body, visibility: 'private' as const }]
+      const out = finalizeFit(
+        wire({ requirements: [{ text: 'Debugging', must: true, status: 'partial', evidence: [1], note: FAKE_PRIVATE[0].body.slice(0, 230) }] }),
+        { roleTitle: 'X' },
+        priv,
+      )
+      expect(out.requirements[0]).toMatchObject({ text: 'Debugging', note: WITHHELD })
+    })
   })
 
   describe('privacy', () => {

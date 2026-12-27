@@ -6,7 +6,7 @@ import { SectionHeading } from './resume'
 
 const TOOLS: { name: string; args: string; does: string }[] = [
   { name: 'ask_raj', args: 'question, context?', does: 'Ask anything. First-person answer with cited sources.' },
-  { name: 'assess_fit', args: 'role_title, job_description, company?, culture_notes?', does: 'Structured technical + culture fit, with evidence and open questions.' },
+  { name: 'assess_fit', args: 'role_title, job_description, company?, culture_notes?, team_style?', does: 'A match percentage with each requirement judged, technical + culture fit, evidence and open questions.' },
   { name: 'get_profile', args: '', does: 'Who I am, skills, links, and the topics the clone can speak to.' },
   { name: 'get_resume', args: 'format', does: 'The full resume as Markdown or JSON.' },
   { name: 'list_topics', args: '', does: 'What the clone knows about, with coverage counts.' },

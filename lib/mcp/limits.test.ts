@@ -43,6 +43,7 @@ beforeEach(async () => {
       overall: { score: 4, verdict: 'promising', summary: 'Good fit.' },
       technical: { score: 4, summary: 'x', strengths: [], gaps: [], evidence: [] },
       culture: { score: 3, summary: 'x', strengths: [], gaps: [], evidence: [] },
+      requirements: [],
       questionsForRaj: [],
       unknowns: [],
     },
