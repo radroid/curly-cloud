@@ -1,23 +1,12 @@
 import { rnd } from './paint'
 import { H, TAU, W, clamp, ease, mix, sstep, wrap } from './engine'
+import { FLOCK, SIZE, dress } from './pigeon-kinds'
 import { M3, Rig, V3 } from './stage3'
 
 // The pigeons on King Street, in three dimensions. On foot the head stays still in the world while the body walks under it, then
 // snaps forward; in the air the wings beat, fold back on the upstroke and flare to land. They keep clear of a raccoon at its meal
 // and come in for the crumbs afterwards.
-const PIG = {
-  k: 0.73,
-  step: 5,
-  tints: [
-    [1, 1, 1],
-    [0.94, 0.95, 0.98],
-    [0.62, 0.62, 0.66],
-    [1.06, 1.05, 1.03],
-    [0.8, 0.8, 0.84],
-    [1.05, 0.93, 0.84],
-    [0.72, 0.73, 0.78],
-  ],
-}
+const PIG = { k: 0.73, step: 5 }
 export class Flock3 {
   /**
    * o: homes [[x, y]...], near(x, y, a, b): is a streetcar there, moving(): is it moving, sun(x, y): 0..1, crumbs(): [{ x, y }...] lying
@@ -27,16 +16,16 @@ export class Flock3 {
     this.E = E
     this.S = S
     this.o = o
-    const M = (this.M = S.model(E.models.pigeon)),
-      g = M.groups
-    g.sit = [g.body[0], g.body[1] + g.fold[1]]
-    this.W = { ...M, two: true }
+    const coats = dress(S, E.models.pigeon)
     this.tick = 0
     this.b = o.homes.map(([hx, hy], i) => {
       const a = rnd(0, TAU),
-        k = PIG.k * rnd(0.95, 1.05),
+        kind = FLOCK[i % FLOCK.length],
+        k = PIG.k * SIZE[kind] * rnd(0.97, 1.03),
         b = {
           i,
+          kind,
+          ...coats[kind],
           k,
           hx,
           hy,
@@ -63,12 +52,11 @@ export class Flock3 {
           sq: 0,
           lit: 1,
           flap: 0.9,
-          tint: PIG.tints[i % 7],
           rig: new Rig(E.models.pigeon),
           H: null,
           rel: [8, 0, 6],
           hp: 0,
-          lw: new Float32Array(M.nb * 12),
+          lw: new Float32Array(E.models.pigeon.bones.length * 12),
         }
       b.rig.root.k = k
       b.feet = [-1, 1].map((s) => {
@@ -798,15 +786,15 @@ export class Flock3 {
   // ---- drawing
   items(b) {
     const zoom = ((this.E.view[2] * this.E.cv.width) / W) * b.k,
-      o = { lit: b.lit, glow: b.glow, tint: b.tint, shells: zoom > 3.4 ? 4 : zoom > 2.4 ? 2 : 1, dens: 2.1, noshade: b.lit < 0.35 },
+      o = { lit: b.lit, glow: b.glow, shells: zoom > 3.4 ? 4 : zoom > 2.4 ? 2 : 1, dens: 2.1, noshade: b.lit < 0.35 },
       m = b.rig.m
     return b.open
       ? [
-          { m: this.M, mats: m, group: 'body', ...o },
-          { m: this.W, mats: m, group: 'wing', ...o },
-          { m: this.W, mats: b.lw, group: 'wing', ...o },
+          { m: b.M, mats: m, group: 'body', ...o },
+          { m: b.W, mats: m, group: 'wing', ...o },
+          { m: b.W, mats: b.lw, group: 'wing', ...o },
         ]
-      : [{ m: this.M, mats: m, group: 'sit', ...o }]
+      : [{ m: b.M, mats: m, group: 'sit', ...o }]
   }
   seen(b, L) {
     if (b.st === 'gone') return false

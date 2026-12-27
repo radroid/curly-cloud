@@ -167,7 +167,9 @@ class Sculpt {
 
 /**
  * model({ fur, paint, soft }): `fur` is the longest hair in model units; `soft` how far a joint's bend spreads (default 3).
- * paint(p, n, tag, group) -> { c: [r, g, b] linear, fur: 0..1 of `fur`, dir: [x, y, z] way the hair lies, gloss: 0..1 }
+ * paint(p, n, tag, group, kind) -> { c: [r, g, b] linear, fur: 0..1 of `fur`, dir: [x, y, z] way the hair lies, gloss: 0..1 }
+ * `kinds` names the variants, if any. The mesh is the first; each other one is baked as a coat for it: its own colours, and
+ * shape(p, tag, kind) -> [x, y, z], how far its points move.
  */
 export function model(def) {
   const bones = [],
@@ -369,7 +371,8 @@ export function bake(m, name) {
         const r = k * st
         ao -= (Math.max(0, r - distAll(g, p[0] + nn[0] * r, p[1] + nn[1] * r, p[2] + nn[2] * r)) / r) * 0.26
       }
-      const c = def.paint(p, nn, best[1].tag, g),
+      const tag = best[1].tag,
+        c = def.paint(p, nn, tag, g, def.kinds?.[0]),
         dir = c.dir
           ? norm(
               sub(
@@ -378,14 +381,16 @@ export function bake(m, name) {
               ),
             )
           : [0, 0, 0]
-      max = Math.max(max, ...p.map(Math.abs))
-      vs.push({ p, n: nn, w, ao: clamp(ao, 0.12, 1), c: c.c, fur: c.fur || 0, dir, gloss: c.gloss || 0 })
+      const coats = (def.kinds || []).slice(1).map((kind) => ({ c: def.paint(p, nn, tag, g, kind).c, by: def.shape(p, tag, kind) }))
+      max = Math.max(max, ...p.map(Math.abs), ...coats.flatMap((q) => q.by.map((v, j) => Math.abs(p[j] + v))))
+      vs.push({ p, n: nn, w, ao: clamp(ao, 0.12, 1), c: c.c, fur: c.fur || 0, dir, gloss: c.gloss || 0, coats })
     })
     for (const t of T) tris.push(t.map((i) => i + base))
     groups[g].end = tris.length
   }
   if (vs.length > 65535) throw new Error(vs.length + ' vertices: use larger cells')
   const Q = max / 32000,
+    byte = (x) => Math.round(Math.sqrt(clamp(x)) * 255),
     buf = Buffer.alloc(vs.length * 28 + tris.length * 6)
   vs.forEach((v, i) => {
     let o = i * 28
@@ -398,7 +403,7 @@ export function bake(m, name) {
     o += 2
     v.n.forEach(i8)
     i8(v.ao)
-    v.c.forEach((q) => u8(Math.sqrt(clamp(q))))
+    v.c.forEach((q) => buf.writeUInt8(byte(q), o++))
     u8(v.fur)
     v.w.forEach((q) => buf.writeUInt8(q[0], o++))
     let left = 255
@@ -417,6 +422,17 @@ export function bake(m, name) {
       buf.writeUInt16LE(i, o)
       o += 2
     }
+  // A coat: every point's red, then green, then blue, then its move along x, y and z in steps of 64 Q. Kept apart, they compress well.
+  const coats = (def.kinds || []).slice(1).map((kind, k) => {
+    const b = Buffer.alloc(vs.length * 6)
+    vs.forEach((v, i) => {
+      for (let j = 0; j < 3; j++) {
+        b.writeUInt8(byte(v.coats[k].c[j]), j * vs.length + i)
+        b.writeInt8(Math.round(v.coats[k].by[j] / (64 * Q)), (j + 3) * vs.length + i)
+      }
+    })
+    return [kind, b.toString('base64')]
+  })
   const head = {
     bones: bones.map((b) => [b.name, b.parent, ...b.head.map((v) => +v.toFixed(3))]),
     nv: vs.length,
@@ -437,5 +453,5 @@ export function bake(m, name) {
       .join(' '),
     Date.now() - t0 + ' ms',
   )
-  return { ...head, b64: buf.toString('base64') }
+  return { ...head, b64: buf.toString('base64'), ...(coats.length && { coats: Object.fromEntries(coats) }) }
 }
