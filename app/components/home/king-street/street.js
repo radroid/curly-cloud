@@ -1,4 +1,4 @@
-import { DAY, FS_CONCRETE, FS_DAYLIT, NIGHT, RAILS, ground } from './road'
+import { DAY, FS_CONCRETE, FS_DAYLIT, FS_SNOW, NIGHT, RAILS, ground } from './road'
 import { FB2, N2, bake, cvs, flatHeight, mixc, relief, rnd, ss } from './paint'
 import { H, TAU, W, clamp, ease, mix, ribbon, rng } from './engine'
 import { BIG, Coon3 } from './raccoon'
@@ -51,9 +51,16 @@ void surface(vec2 p){vec2 k2=tk(p);float x=k2.x,y=k2.y,l=p.x+.28*p.y,rg=floor((y
  vec3 og=vec3(.86,.2,.03);c=mix(c,og,.8*scuff(p-vec2(196.,112.),vec2(8.,1.8),2.));c=mix(c,og,.8*scuff((p-vec2(168.,268.)).yx,vec2(8.,1.7),6.));
  // manhole
  vec2 m=p-vec2(214.,290.);float r=length(m);if(r<19.){float s=19./17.5;r/=s;float rim=smoothstep(15.2,16.2,r);vec2 q=mat2(.92,.39,-.39,.92)*m/s,f=abs(fract(q/3.3)-.5);float hole=smoothstep(.3,.2,max(f.x,f.y))*(1.-smoothstep(13.2,14.2,r));vec3 ir=vec3(.12,.1,.085)*(.7+.6*vn(p*.7));c=mix(ir,vec3(.012),hole);c=mix(c,vec3(.02),(1.-smoothstep(.0,.8,abs(r-15.2)))+smoothstep(16.6,17.5,r)*.8);h=.5-.05*hole;}}`
-const WIRE_KING = `
+const LANE_KING = `
 /** How far p is from the middle of the nearer track. */
 float lane(vec2 p){float s=-.3036*cos((p.x-240.)*.0066);return (p.y-(178.-46.*sin((p.x-240.)*.0066)))/sqrt(1.+s*s);}
+/** How far p is from the nearest wheel path on King Street, and on the tracks that cross it or turn off it. */
+vec2 wheels(vec2 p,float y){return vec2(min(abs(abs(y)-33.),abs(abs(y+150.)-33.)),min(abs(abs(dot(p-vec2(112.,160.),vec2(-.985,-.17)))-33.),abs(abs(length(p-vec2(-222.,-112.))-330.)-33.)));}
+/** Is p on the crosswalk? */
+float walk(vec2 p,float y){float x=p.x+.28*y;x+=26.*(fbm(p*.03+40.)-.47);return smoothstep(288.,318.,x)*(1.-smoothstep(426.,456.,x));}`
+const WIRE_KING =
+  LANE_KING +
+  `
 float wl(vec2 p,vec2 n,float o,float w){float d=abs(dot(p,n)-o);return 1.-smoothstep(w*.35,w,d);}
 float wire(vec2 p){float s=.4*sin(u_t*.7);vec2 q=p-vec2(78.,90.);float y=q.y-(178.-46.*sin((q.x-240.)*.0066));float w=1.-smoothstep(.6,1.6,abs(y+s));w=max(w,1.-smoothstep(.6,1.6,abs(y+156.+s)));w=max(w,wl(p,vec2(.96,.28),208.+s,1.5)*.8);w=max(w,wl(p,vec2(.985,.17),470.,1.7)*.8);w=max(w,wl(p,vec2(-.5,.866),-70.+s,1.4)*.7);return w*.8;}`
 
@@ -1000,16 +1007,23 @@ export const KING_STREET = {
       }
       NT.u_nb = k
     }
-    const gr = ground(E, 'king', FS_CONCRETE(RAIL_KING, '1.7', SURF_KING), FS_DAYLIT(RAIL_KING, WIRE_KING), () => {
-      const a = new Float32Array(20)
-      let n = 0
-      for (const m of M)
-        if (m.seen) {
-          const f = cab(m) ? 4 : 0
-          a.set([m.x + m.c * f, m.y + m.n * f, m.a, m.hl + (f ? 20 : 17)], n++ * 4)
-        }
-      return { u_car: a, u_ce: [0, HW, 74], u_nc: n, ...sky?.ground }
-    })
+    const gr = ground(
+      E,
+      'king',
+      FS_CONCRETE(RAIL_KING, '1.7', SURF_KING),
+      FS_DAYLIT(RAIL_KING, WIRE_KING),
+      () => {
+        const a = new Float32Array(20)
+        let n = 0
+        for (const m of M)
+          if (m.seen) {
+            const f = cab(m) ? 4 : 0
+            a.set([m.x + m.c * f, m.y + m.n * f, m.a, m.hl + (f ? 20 : 17)], n++ * 4)
+          }
+        return { u_car: a, u_ce: [0, HW, 74], u_nc: n, ...sky?.ground }
+      },
+      look.snow && FS_SNOW(LANE_KING),
+    )
     const sky =
       look === LOOKS.clear
         ? null
@@ -1023,6 +1037,7 @@ export const KING_STREET = {
             streaks: (m, col, al) => E.mesh(m, ON, { u_mode: 1, u_col: col, u_alpha: al }),
             raccoon: () => coon.g,
             wind,
+            beside: offTrack,
           })
     /** The push of air beside and behind a moving streetcar: along with it, and outward. */
     function wind(x, y) {

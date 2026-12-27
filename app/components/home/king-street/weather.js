@@ -1,4 +1,4 @@
-import { H, TAU, W, rng } from './engine'
+import { H, TAU, W, clamp, rng } from './engine'
 import { cvs, flatHeight, rnd } from './paint'
 
 // What falls on King Street, and what it leaves behind. The road itself is in road.js (u_wet, u_snow).
@@ -10,7 +10,7 @@ import { cvs, flatHeight, rnd } from './paint'
  */
 export const LOOKS = {
   clear: {},
-  fall: { leaves: 62, day: { sun: [1.08, 0.88, 0.6], amb: [0.94, 0.9, 0.9], ex: 1 } },
+  fall: { leaves: 118, day: { sun: [1.08, 0.88, 0.6], amb: [0.94, 0.9, 0.9], ex: 1 } },
   rain: {
     wet: 1,
     fur: 0.55,
@@ -21,10 +21,27 @@ export const LOOKS = {
   snow: {
     snow: 1,
     frost: 1,
-    flakes: 170,
-    day: { sun: [0.3, 0.35, 0.44], amb: [1.85, 1.66, 1.42], ex: 0.74 },
+    flakes: 230,
+    day: { sun: [0.46, 0.52, 0.62], amb: [1.72, 1.54, 1.32], ex: 0.74 },
     night: { sun: [1, 1, 1], amb: [1.5, 1.45, 1.35], ex: 0.88 },
   },
+}
+
+/** Maple leaves, as [middle, edge, how many in a hundred]: mostly reds, with some orange and a little gold. */
+const LEAVES = [
+  ['#cc2418', '#7d0f0e', 28],
+  ['#d93c1c', '#8f1a10', 26],
+  ['#84191a', '#3b0a0c', 18],
+  ['#d2551f', '#84230f', 10],
+  ['#d67c26', '#92350f', 11],
+  ['#d8a53a', '#9b581a', 7],
+]
+const aLeaf = () => {
+  let n = rnd(0, 100)
+  return Math.max(
+    0,
+    LEAVES.findIndex(([, , share]) => (n -= share) < 0),
+  )
 }
 
 /** A maple leaf, painted from half an outline. `kind` picks its colour. */
@@ -34,6 +51,8 @@ function leaf(kind) {
     R = rng(40 + kind * 7),
     X = (x) => 100 + x * 118,
     Y = (y) => 128 - y * 112
+  // no two trees cut the same leaf: each kind has its lobes a little longer, shorter or wider
+  const [side, wide] = [0.9 + 0.2 * R(), 0.92 + 0.16 * R()]
   const half = [
     [0, 1],
     [0.12, 0.77],
@@ -47,13 +66,8 @@ function leaf(kind) {
     [0.28, 0.09],
     [0.33, -0.04],
     [0.025, 0.02],
-  ]
-  const [inner, edge] = [
-    ['#c23a1e', '#6e1410'],
-    ['#d47a26', '#8f3210'],
-    ['#d6a238', '#99541a'],
-    ['#8e2a1c', '#430f0c'],
-  ][kind]
+  ].map(([x, y], i) => [x * wide * (i > 3 && i < 9 ? side : 1), y])
+  const [inner, edge] = LEAVES[kind]
   // up one side and down the other, each point joined to the next by a slight curve
   const curve = (a, b, side, bend) => g.quadraticCurveTo(X(side * ((a[0] + b[0]) / 2 + bend)), Y((a[1] + b[1]) / 2), X(side * b[0]), Y(b[1]))
   g.beginPath()
@@ -198,20 +212,22 @@ class Trodden {
  * @param {(x: number, y: number) => number} o.lamp how much lamp light falls here, and `o.beam` how much headlight
  * @param {(m: Float32Array, colour: number[], alpha: number) => void} o.streaks draw plain ribbons
  * @param {() => { x: number, y: number, v: number }} o.raccoon
+ * @param {(x: number, d: number) => [number, number]} o.beside the spot d to the side of the track at x
  * @param {(x: number, y: number) => [number, number] | null} o.wind the push a moving streetcar gives the air here
  */
-export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoon, wind }) {
+export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoon, wind, beside }) {
   const falling = Array.from({ length: (look.drops || 0) + (look.flakes || 0) }, () => ({
     x: rnd(-30, W + 30),
     y: rnd(-30, H + 60),
     z: rnd(0, 420),
     k: rnd(0, TAU),
-    s: rnd(0.6, 1.5),
+    // most flakes are small, a few are big and clumped
+    s: look.flakes ? 0.8 + 1.7 * Math.random() ** 3 : rnd(0.6, 1.5),
   }))
   const trodden = look.snow ? new Trodden(E) : null
   /** Rings where drops have just landed: x, y, age, size on screen. */
   let rings = []
-  const pictures = look.leaves ? [0, 1, 2, 3].map((k) => E.sprite(leaf(k))) : []
+  const pictures = look.leaves ? LEAVES.map((_, k) => E.sprite(leaf(k))) : []
   const newLeaf = (z) => ({
     x: rnd(-20, W + 20),
     y: rnd(-20, H + 20),
@@ -220,12 +236,19 @@ export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoo
     vy: 0,
     a: rnd(0, TAU),
     spin: 0,
-    s: rnd(10, 16.5),
-    squash: rnd(0.72, 1),
-    k: Math.floor(rnd(0, 4)),
+    // many small ones, a few as broad as a hand
+    s: 7 + 18 * Math.random() ** 1.7,
+    squash: rnd(0.7, 1),
+    k: aLeaf(),
     p: rnd(0, TAU),
   })
-  const leaves = Array.from({ length: look.leaves || 0 }, (_, i) => newLeaf(i < 6 ? rnd(20, 260) : 0))
+  const leaves = Array.from({ length: look.leaves || 0 }, (_, i) => newLeaf(i < 8 ? rnd(20, 260) : 0))
+  // the streetcars have swept half of them into drifts, just clear of their sides
+  const drifts = Array.from({ length: look.leaves ? 9 : 0 }, () => [rnd(-10, W + 10), Math.random() < 0.5 ? -75 : 72])
+  for (const f of leaves.slice(8 + (leaves.length - 8) / 2)) {
+    const [x, d] = drifts[Math.floor(rnd(0, drifts.length))]
+    ;[f.x, f.y] = beside(x + rnd(-1, 1) * rnd(8, 46), d + rnd(-1, 1) * rnd(2, 13))
+  }
   /** The light on something in the open at (x, y). */
   const lit = (x, y) => {
     const s = 0.6 * lamp(x, y),
@@ -277,7 +300,7 @@ export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoo
   const drawLeaves = (some) => {
     if (!some.length) return
     const shade = [],
-      flat = [[], [], [], []]
+      flat = LEAVES.map(() => [])
     for (const f of some) {
       const [x, y, k] = up(f.x, f.y, f.z),
         turn = f.z > 0 ? 0.45 + 0.5 * Math.abs(Math.sin(E.t * 2.1 + f.p)) : f.squash
@@ -296,7 +319,7 @@ export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoo
     step(dt) {
       for (const f of falling) {
         const floor = roof(f.x, f.y) ? top : 0
-        f.z -= (look.drops ? 900 : 30 + 16 * f.s) * dt
+        f.z -= (look.drops ? 900 : 32 + 13 * f.s) * dt
         if (look.flakes) {
           f.x += (8 + 8 * Math.sin(E.t * 0.9 + f.k)) * dt
           f.y += (4 + 4 * Math.cos(E.t * 0.7 + f.k)) * dt
@@ -348,7 +371,14 @@ export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoo
           falling.map((f) => {
             const [x, y, k] = up(f.x, f.y, f.z),
               l = lit(f.x, f.y)
-            return { x, y, s: 1.55 * f.s * k, c: [0.06 + l[0], 0.07 + l[1], 0.08 + l[2], 0.8] }
+            // the nearest to us are large, soft and faint, like anything too close to focus on; the last of the fall fades into the ground
+            const near = clamp((f.z - 300) / 120, 0, 1)
+            return {
+              x,
+              y,
+              s: 1.9 * f.s * k * (1 + 0.9 * near),
+              c: [0.1 + l[0] * 1.15, 0.11 + l[1] * 1.15, 0.12 + l[2] * 1.15, (0.9 - 0.45 * near) * Math.min(1, f.z / 14)],
+            }
           }),
         )
       drawLeaves(leaves.filter((f) => f.z >= LOW))

@@ -72,8 +72,9 @@ void main(){vec4 c=texture(u_tex,v_u,u_lod);if(c.a<.004)discard;
  vec2 g=vec2(texture(u_ht,v_u+vec2(px.x,0)).r-texture(u_ht,v_u-vec2(px.x,0)).r,texture(u_ht,v_u+vec2(0,px.y)).r-texture(u_ht,v_u-vec2(0,px.y)).r)/(2.*px*u_asp);
  vec2 T=normalize(v_t),N=vec2(-T.y,T.x);vec2 gw=-T*g.x+N*g.y;float pt=clamp((length(v_t)-1.)*2.,-1.,1.);vec3 n=normalize(vec3(-gw*u_bump,1.)-vec3(T*pt*1.2,0.)),L=normalize(u_L);
  float gs=1.,se=26.;if(u_rel>0.){gs=texture(u_ht,v_u).g;se=mix(14.,70.,clamp(gs,0.,1.));}
- // snow on a roof: patches on the flat middle, thinner toward the edges and off the warm vents
- if(u_snow>0.){vec2 q=vec2(v_u.x,v_u.y*u_asp.y)*9.;float k=fbm(q+3.)*.9+.3*fbm(q*4.3)-.1*vn(q*14.);k*=smoothstep(.04,.2,v_u.y)*smoothstep(.96,.8,v_u.y);k=smoothstep(.43,.64,k)*u_snow;al=mix(al,vec3(.72,.76,.84)*(.9+.16*vn(q*9.)),k*.94);gs*=1.-k;n=normalize(mix(n,vec3(0.,0.,1.),k*.75));}
+ // snow on a roof: it lies on the flat middle, up to the gutters, swept back by the run; it slides off the red curves and melts on the dark vents
+ if(u_snow>0.){vec2 q=vec2(v_u.x,v_u.y*u_asp.y)*9.;float k=.62+2.1*(fbm(vec2(q.x*.3,q.y*.7)+3.)-.47)+1.1*(fbm(q*vec2(.9,3.4)+8.)-.47);k*=smoothstep(.15,.21,v_u.y)*smoothstep(.85,.79,v_u.y);
+  k=smoothstep(.12,.95,k)*smoothstep(.03,.12,al.g)*(1.-.92*smoothstep(1.8,3.,al.r/(al.g+.01)))*u_snow;al=mix(al,vec3(.7,.73,.79)*(.72+.26*k+.1*vn(q*5.)),k*.92);gs*=1.-k;n=normalize(mix(n,vec3(0.,0.,1.),k*.6));}
  float df=max(dot(n,L),0.);float wrapd=.22+.78*df;
  if(u_mode==2){float ca=.35+u_ca*caustic(v_w,u_t);vec3 x=al*(u_amb+u_sunc*wrapd*ca);x=mix(x,u_deep,u_dep);float a=c.a*u_alpha;o=vec4(x*a,a);return;}
  float pl=pool(v_w);vec3 x=al*(u_amb*(.65+.5*n.z)+u_sunc*pl*wrapd*1.25);
