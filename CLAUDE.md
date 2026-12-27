@@ -42,7 +42,7 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 ## Layout
 
 - `app/` — routes. `page.tsx` is the front door (the raccoon scene, who Raj is, what's live), `resume/` the interactive resume, `terminal/`, `studio/`, `mac/`, `api/` (chat, fit, mcp, admin, auth).
-- `app/components/home/` — the front door's scene. `king-street.tsx` is the component; `king-street/` is the WebGL engine and everything that moves, in plain JavaScript with no libraries. `scripts/king-street/` makes its models and still pictures.
+- `app/components/home/` — the front door's scene. `king-street.tsx` is the component; `king-street/` is the WebGL engine and everything that moves, in plain JavaScript with no libraries. `scripts/king-street/` makes its models and still pictures. `lib/street.ts` picks the look (clear, fall, rain, snow) from Toronto's date and weather; `/?look=rain` shows one.
 - `app/components/site/` — one file per section of `/resume` (`profile`, `numbers`, `work`, `builds`, …), plus `site-context.tsx` (citations, skill filter, the Ask panel) and the chrome (`top-bar`, `dock`, `footer-bar`). `match/` is the "How well do we match?" flow that opens `/resume`; the score itself is `lib/match/score.ts`.
 - `lib/` — server and shared modules: `rag/`, `llm/`, `mcp/`, `auth/`, `security/`, `db/`, `shell/`, `client/`.
 - `content/` — public data: `resume.ts` (single source for site, terminal, MCP, public corpus), `work-notes.json` (public notes the clone and MCP can quote), `topics.ts`, `questions/`.
@@ -90,5 +90,6 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 - **Keep heavy client code behind `import()`,** in an effect and with a `typeof window` guard, as `king-street.tsx` does: the guard is what keeps the engine out of the Worker bundle.
 - **Old links to `/#…` must keep working.** The resume was at `/`, and citations, agents' answers and bookmarks still point at its lines. `BOOT_SCRIPT` forwards them to `/resume`, so an id on the front door must not reuse one of those names.
 - **The streetcar must never touch the raccoon.** How they keep clear is spread over `street.js`, `raccoon.js` and `pigeons.js`; `street.test.ts` plays the scene without drawing it, so run it after any change to how something moves. A change to how the street looks needs new still pictures (`scripts/king-street/posters.mjs`).
+- **`/` stays static, weather and all.** The still picture is a redirect (`/api/street/day`) that the server points at today's weather, so the first paint is right without rendering the page per visit.
 - **Day and night on `/` follow `color-scheme`.** The `home-*` colours are `light-dark()` tokens and `night:` is the matching variant. Both work only inside `.home-root`; the other pages have one look.
 - **The global focus ring is in `@layer base`**, so a component's `outline-none` (with its own border or ring) wins.

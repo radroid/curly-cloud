@@ -21,13 +21,14 @@ export async function paintAhead() {
  * Run the street on a canvas. It pauses when it is off screen or the tab is hidden, and drops fur and resolution on a slow device.
  * @param {HTMLCanvasElement} canvas
  * @param {Record<string, object>} models public/models/king-street.json
- * @param {{ still?: boolean, dark?: boolean }} [options] `still` (motion off) only moves for a while after a tap; `dark` is night.
+ * @param {{ still?: boolean, dark?: boolean, look?: import('@/lib/street').Look }} [options] `still` (motion off) only moves for a while after a tap; `dark` is night.
  * @returns {KingStreetStage}
  */
-export function mountKingStreet(canvas, models, { still = false, dark = false } = {}) {
+export function mountKingStreet(canvas, models, { still = false, dark = false, look = 'clear' } = {}) {
   const E = new Engine(canvas)
   E.models = models
   E.dark = dark
+  E.look = look
   let raf = 0,
     last = 0,
     seen = true,

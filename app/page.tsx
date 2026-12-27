@@ -86,6 +86,10 @@ export default function Home(): React.ReactNode {
               </li>
             ))}
           </ul>
+          <p className={`mt-8 text-[13px] leading-6 ${EASE}`}>
+            The street has Toronto’s weather right now. Data source:{' '}
+            <TextLink href="https://eccc-msc.github.io/open-data/licence/readme_en">Environment and Climate Change Canada</TextLink>.
+          </p>
         </div>
       </main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd).replace(/</g, '\\u003c') }} />

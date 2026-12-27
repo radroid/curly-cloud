@@ -312,7 +312,7 @@ const FS_3D =
   COMMON +
   `
 in vec3 v_p,v_n,v_d,v_b;in vec4 v_c;in vec3 v_x;in float v_len;out vec4 o;
-uniform sampler2D u_sm,u_sim;uniform mat4 u_lm;uniform vec4 u_lb;uniform vec3 u_L,u_amb,u_sunc,u_eye,u_deep,u_tint,u_gnd;uniform float u_dens,u_lit,u_nsh,u_wz,u_abs,u_wet,u_t,u_spec,u_ca,u_fur;uniform int u_wm;uniform vec4 u_dust;uniform vec3 u_dustc,u_scale;uniform sampler2D u_br,u_tx,u_th;uniform vec3 u_brk;uniform vec4 u_str;uniform float u_txk;
+uniform sampler2D u_sm,u_sim;uniform mat4 u_lm;uniform vec4 u_lb;uniform vec3 u_L,u_amb,u_sunc,u_eye,u_deep,u_tint,u_gnd;uniform float u_dens,u_lit,u_nsh,u_wz,u_abs,u_wet,u_frost,u_t,u_spec,u_ca,u_fur;uniform int u_wm;uniform vec4 u_dust;uniform vec3 u_dustc,u_scale;uniform sampler2D u_br,u_tx,u_th;uniform vec3 u_brk;uniform vec4 u_str;uniform float u_txk;
 uniform float u_ss;uniform vec4 u_hb;uniform vec2 u_hd;uniform vec3 u_hc;
 /** The headlights: a pair of beams from u_hb.xyz along u_hd. */
 float beam(vec2 p){vec2 r=p-u_hb.xy;float f=dot(r,u_hd),s=dot(r,vec2(-u_hd.y,u_hd.x));if(f<=0.)return 0.;float a=(s-30.)/(f*.25+8.),b=(s+30.)/(f*.25+8.);return u_hb.w*(exp(-a*a)+exp(-b*b))*smoothstep(-4.,24.,f)/(1.+f*f/36000.);}
@@ -331,7 +331,7 @@ void main(){float t=v_x.x,al=1.;vec3 c=v_c.rgb,N=normalize(v_n);bool fur=v_c.a>.
  if(u_scale.z>0.&&v_b.x<u_scale.y){vec2 p=v_b.xy/u_scale.x,r=vec2(1.,1.732),a=mod(p,r)-r*.5,b=mod(p-r*.5,r)-r*.5,g=dot(a,a)<dot(b,b)?a:b;float d=max(dot(abs(g),vec2(.5,.866)),abs(g.x)),k=u_scale.z*(1.-smoothstep(.25,.8,fwidth(p.x)))*smoothstep(0.,.06,1.-v_c.a);c*=mix(1.,mix(1.35,.4,smoothstep(.34,.5,d)),k);N=normalize(N+vec3(g,0.)*.9*k);}
  if(u_dust.w>0.){float k=smoothstep(1.,.45,length(v_b-u_dust.xyz)/u_dust.w+(n3(v_b*1.1)-.5)*.9);c=mix(c,u_dustc,k*step(.3,n3(v_b*2.6)+k*.35));}
  if(u_wm==3)c=mix(c,u_dustc,smoothstep(1.9,.1,up+(n3(v_b*1.3)-.5)*2.));
- float wetk=u_wet;if(u_wm==1)wetk=max(wetk,smoothstep(3.,.2,up)*.55);if(u_wm==2)wetk=1.;c*=mix(1.,.55,wetk);c*=u_tint;
+ float wetk=u_wet;if(u_wm==1)wetk=max(wetk,smoothstep(3.,.2,up)*.55);if(u_wm==2)wetk=1.;c*=mix(1.,.55,wetk);c*=u_tint;if(u_frost>0.&&fur)c=mix(c,vec3(.75,.79,.86),smoothstep(.66,.8,n3(v_b*1.7+3.))*smoothstep(.45,.95,normalize(v_n).z)*t*.55*u_frost);
  vec3 L=normalize(u_L),V=normalize(u_eye-v_p),Hv=normalize(L+V);float ao=v_x.y,gl=v_x.z;ao*=fur?mix(.62,1.,t):1.;
  float nl=dot(N,L),df=fur?clamp((nl+.25)/1.25,0.,1.):max(nl,0.),sh=sun(v_p,normalize(v_n))*u_lit;if(u_brk.x>0.)sh*=1.-u_brk.x*texture(u_br,(v_p.xy-u_L.xy/u_L.z*v_p.z)/W+u_brk.yz,2.1).a;
  float skyv=.5+.5*N.z;vec3 li=u_amb*mix(vec3(.42),vec3(1.),skyv)*ao+u_gnd*(1.-skyv)*ao*.8;float ca=u_wm==2?.45+u_ca*caustic(v_p.xy,u_t):1.;
@@ -644,7 +644,8 @@ export class Stage3 {
           u_wm: 0,
           u_wz: 0.35,
           u_abs: 0.05,
-          u_wet: 0,
+          u_wet: d.fur || 0,
+          u_frost: d.frost || 0,
           u_t: E.t,
           u_spec: 1,
           u_ca: d.ca || 0,

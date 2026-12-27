@@ -1,8 +1,9 @@
-import { DAY, FS_CONCRETE, FS_DAYLIT, NIGHT, RAILS, ground } from './road'
+import { DAY, FS_CONCRETE, FS_DAYLIT, FS_SNOW, NIGHT, RAILS, ground } from './road'
 import { FB2, N2, bake, cvs, flatHeight, mixc, relief, rnd, ss } from './paint'
 import { H, TAU, W, clamp, ease, mix, ribbon, rng } from './engine'
 import { BIG, Coon3 } from './raccoon'
 import { Flock3 } from './pigeons'
+import { LOOKS, weather } from './weather'
 
 /** A plain white picture, tinted when it is drawn: the overhead wires and the pantograph. */
 function solid() {
@@ -50,7 +51,16 @@ void surface(vec2 p){vec2 k2=tk(p);float x=k2.x,y=k2.y,l=p.x+.28*p.y,rg=floor((y
  vec3 og=vec3(.86,.2,.03);c=mix(c,og,.8*scuff(p-vec2(196.,112.),vec2(8.,1.8),2.));c=mix(c,og,.8*scuff((p-vec2(168.,268.)).yx,vec2(8.,1.7),6.));
  // manhole
  vec2 m=p-vec2(214.,290.);float r=length(m);if(r<19.){float s=19./17.5;r/=s;float rim=smoothstep(15.2,16.2,r);vec2 q=mat2(.92,.39,-.39,.92)*m/s,f=abs(fract(q/3.3)-.5);float hole=smoothstep(.3,.2,max(f.x,f.y))*(1.-smoothstep(13.2,14.2,r));vec3 ir=vec3(.12,.1,.085)*(.7+.6*vn(p*.7));c=mix(ir,vec3(.012),hole);c=mix(c,vec3(.02),(1.-smoothstep(.0,.8,abs(r-15.2)))+smoothstep(16.6,17.5,r)*.8);h=.5-.05*hole;}}`
-const WIRE_KING = `
+const LANE_KING = `
+/** How far p is from the middle of the nearer track. */
+float lane(vec2 p){float s=-.3036*cos((p.x-240.)*.0066);return (p.y-(178.-46.*sin((p.x-240.)*.0066)))/sqrt(1.+s*s);}
+/** How far p is from the nearest wheel path on King Street, and on the tracks that cross it or turn off it. */
+vec2 wheels(vec2 p,float y){return vec2(min(abs(abs(y)-33.),abs(abs(y+150.)-33.)),min(abs(abs(dot(p-vec2(112.,160.),vec2(-.985,-.17)))-33.),abs(abs(length(p-vec2(-222.,-112.))-330.)-33.)));}
+/** Is p on the crosswalk? */
+float walk(vec2 p,float y){float x=p.x+.28*y;x+=26.*(fbm(p*.03+40.)-.47);return smoothstep(288.,318.,x)*(1.-smoothstep(426.,456.,x));}`
+const WIRE_KING =
+  LANE_KING +
+  `
 float wl(vec2 p,vec2 n,float o,float w){float d=abs(dot(p,n)-o);return 1.-smoothstep(w*.35,w,d);}
 float wire(vec2 p){float s=.4*sin(u_t*.7);vec2 q=p-vec2(78.,90.);float y=q.y-(178.-46.*sin((q.x-240.)*.0066));float w=1.-smoothstep(.6,1.6,abs(y+s));w=max(w,1.-smoothstep(.6,1.6,abs(y+156.+s)));w=max(w,wl(p,vec2(.96,.28),208.+s,1.5)*.8);w=max(w,wl(p,vec2(.985,.17),470.,1.7)*.8);w=max(w,wl(p,vec2(-.5,.866),-70.+s,1.4)*.7);return w*.8;}`
 
@@ -491,6 +501,7 @@ export const PAINTING = [
   () => (painted.b ??= FLEXI.bellows()),
   () => (painted.ng ??= FLEXI.noseGlow()),
 ]
+const CLEAR = { sun: [1, 1, 1], amb: [1, 1, 1], ex: 1 }
 export const KING_STREET = {
   shadow: [0.62, 0.71],
   ...DAY,
@@ -498,7 +509,8 @@ export const KING_STREET = {
   fill: 1.5,
   make(E) {
     // Day or night. `n` runs from 0 (day) to 1 (night) and everything lit follows it, so a change of mind is a two-second dusk.
-    const D = (E.def = { ...E.def, tone: null }),
+    const look = LOOKS[E.look] || LOOKS.clear,
+      D = (E.def = { ...E.def, fur: look.fur, frost: look.frost, tone: null }),
       NT = {
         u_nt: 0,
         u_pool: new Float32Array(NIGHT.pools.flat()),
@@ -525,6 +537,13 @@ export const KING_STREET = {
         D.sun = DAY.sun.map((v, i) => v * (1 - a) + NIGHT.lamp[i] * l)
         D.amb = m3(DAY.amb, NIGHT.amb, k)
         D.ex = mix(DAY.ex, NIGHT.ex, k)
+        if (look.day) {
+          const by = look.day,
+            dark = look.night || CLEAR
+          D.sun = D.sun.map((v, i) => v * mix(by.sun[i], dark.sun[i], l))
+          D.amb = D.amb.map((v, i) => v * mix(by.amb[i], dark.amb[i], k))
+          D.ex *= mix(by.ex, dark.ex, k)
+        }
         D.gnd = m3([0.36, 0.35, 0.33], NIGHT.gnd, k)
         D.fill = mix(1.5, NIGHT.fill, k)
         NT.u_nt = ss(0.42, 0.6, n)
@@ -804,8 +823,12 @@ export const KING_STREET = {
         },
         land: (x, y, f, v) => {
           coon.spill([x, y, 1.2], f.i, Math.round(clamp(v / 26, 1, 9)), 34, f.B.v[0] * 0.35, f.B.v[1] * 0.35, 46)
-          if (!f.hit) scare(x, y, 46)
+          if (!f.hit) {
+            scare(x, y, 46)
+            sky?.trodden?.dent(x, y, 11, 0.7)
+          }
         },
+        foot: (l) => sky?.trodden?.paw(l, BIG),
         traffic: () => at(car.d),
         /** Is there room to sit at (x, y) facing `a`? Never out toward rails that a streetcar is on or near, or out of the picture. */
         room(x, y, a, L) {
@@ -931,22 +954,59 @@ export const KING_STREET = {
       }
       NT.u_nb = k
     }
-    const gr = ground(E, 'king', FS_CONCRETE(RAIL_KING, '1.7', SURF_KING), FS_DAYLIT(RAIL_KING, WIRE_KING), () => {
-      const a = new Float32Array(20)
-      let n = 0
-      for (const m of M)
-        if (m.seen) {
-          const f = cab(m) ? 4 : 0
-          a.set([m.x + m.c * f, m.y + m.n * f, m.a, m.hl + (f ? 20 : 17)], n++ * 4)
-        }
-      return { u_car: a, u_ce: [0, HW, 74], u_nc: n }
-    })
+    const gr = ground(
+      E,
+      'king',
+      FS_CONCRETE(RAIL_KING, '1.7', SURF_KING),
+      FS_DAYLIT(RAIL_KING, WIRE_KING),
+      () => {
+        const a = new Float32Array(20)
+        let n = 0
+        for (const m of M)
+          if (m.seen) {
+            const f = cab(m) ? 4 : 0
+            a.set([m.x + m.c * f, m.y + m.n * f, m.a, m.hl + (f ? 20 : 17)], n++ * 4)
+          }
+        return { u_car: a, u_ce: [0, HW, 74], u_nc: n, ...sky?.ground }
+      },
+      look.snow && FS_SNOW(LANE_KING),
+    )
+    const sky =
+      look === LOOKS.clear
+        ? null
+        : weather(E, look, {
+            D,
+            up,
+            top: Z2,
+            roof: (x, y) => under(x, y, 0),
+            lamp: (x, y) => pool(x, y),
+            beam: (x, y) => beam(x, y) * NIGHT.head[1],
+            streaks: (m, col, al) => E.mesh(m, ON, { u_mode: 1, u_col: col, u_alpha: al }),
+            raccoon: () => coon.g,
+            wind,
+            beside: offTrack,
+          })
+    /** The push of air beside and behind a moving streetcar: along with it, and outward. */
+    function wind(x, y) {
+      if (car.off > 0 || car.v < 20) return null
+      for (const m of M) {
+        if (!m.seen) continue
+        const [lx, ly] = local(m, x, y),
+          near = Math.abs(ly) - HW
+        if (near > 34 || Math.abs(lx) > m.hl + 26) continue
+        const s = ly < 0 ? -1 : 1,
+          f = car.v * (near > 0 ? 1 - near / 34 : 1),
+          d = m.rev ? -1 : 1,
+          [ax, ay] = [f * 0.3 * d + rnd(-60, 60), s * f * (near > 0 ? 0.7 : 1.5)]
+        return [ax * m.c - ay * m.n, ax * m.n + ay * m.c]
+      }
+      return null
+    }
     const line = (pts, w, col, al = 1) => E.mesh(ribbon(pts, w), ON, { u_mode: 1, u_col: col, u_alpha: al })
     return {
       car,
       coon,
       flock,
-      birds: flock.b,
       M,
       hover(x, y) {
         coon.watch(x, y)
@@ -1042,6 +1102,7 @@ export const KING_STREET = {
         }
         if (coon.g.v > 14) scare(coon.g.x, coon.g.y, 27 * BIG)
         flock.step(dt)
+        sky?.step(dt)
         coon.glow = spill(coon.g.x, coon.g.y)
         lastAt[0] = coon.g.x
         lastAt[1] = coon.g.y
@@ -1051,9 +1112,11 @@ export const KING_STREET = {
       dispose() {
         coon.dispose()
         gr.dispose()
+        sky?.dispose()
       },
       over() {
         const SUN = D.sun
+        sky?.low()
         coon.bits()
         flock.low()
         coon.draw()
@@ -1065,7 +1128,7 @@ export const KING_STREET = {
           if (on) E.mesh(wall(m), SG[m.kind], { u_mode: 3, u_emi: 0.95, u_alpha: on })
           if (cab(m)) E.mesh(nose(m), NS, { u_bump: 0.2, u_spec: 0.5, u_sunc: SUN.map((v) => v * (m.rev ? 0.8 : 0.55)) })
           if (on && cab(m)) E.mesh(nose(m), NG, { u_mode: 3, u_emi: m.rev ? 0.5 : 1.7, u_alpha: on })
-          E.mesh(roof(m), RF[m.kind], { u_bump: 0.75, u_spec: 0.55 })
+          E.mesh(roof(m), RF[m.kind], { u_bump: 0.75, u_spec: look.wet ? 1.2 : 0.55, u_snow: look.snow || 0 })
         }
         for (let i = M.length - 1; i > 0; i--) if (M[i].seen || M[i - 1].seen) E.mesh(bell(M[i - 1], M[i]), BL, { u_bump: 0.8, u_spec: 0.25 })
         const lit = car.lamp > 0 && Math.sin(car.lamp * 26) > -0.2 ? 1 : 0,
@@ -1118,6 +1181,7 @@ export const KING_STREET = {
           line([a2, mix2(a2, b2), b2], 2.2, [0.06, 0.06, 0.065])
         }
         flock.high()
+        sky?.high()
       },
     }
   },
