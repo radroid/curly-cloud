@@ -3,6 +3,7 @@
  * site offers, and how to connect to the MCP server.
  */
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js'
+import { NOTE_KINDS, NOTES } from '@/content/notes'
 import { RESUME } from '@/content/resume'
 import type { Limits } from '@/lib/env'
 import { DEFAULT_ORIGIN } from '@/lib/mcp/format'
@@ -55,11 +56,12 @@ ${RESUME.community.map((c) => `\nOutside work: ${c.company} (${c.role}). ${c.blu
 ## What this site offers
 
 - [Interactive resume](${origin}/): the human view, with the AI clone embedded.
+- [Notes](${origin}/notes): project stories, how he works, and tips for building with AI agents. [RSS](${origin}/notes/feed.xml).
 - [MCP server](${mcpUrl}): tools for agents to read his profile and resume, ask his AI clone questions and assess fit for a role.
 - [Resume and profile as JSON](${origin}/api/profile): the same public data, no MCP needed.
 - [llms.txt](${origin}/llms.txt): this file.
 
-## MCP server
+${notesSection(origin)}## MCP server
 
 Endpoint: ${mcpUrl}${mcpUrl === production ? '' : ` (production: ${production})`}
 Transport: Streamable HTTP, stateless, JSON responses (POST only). Protocol ${LATEST_PROTOCOL_VERSION}; earlier versions are negotiated.
@@ -99,6 +101,8 @@ Raw JSON-RPC over HTTP:
 - get_profile(): public profile, skills, the topics the clone can speak to, and how to reach Raj. Start here.
 - get_resume(format = "markdown" | "json"): the full public resume.
 - list_topics(): topics the clone has knowledge about, with source counts.
+- list_notes(): his published notes, newest first, with a summary and link for each.
+- get_note(slug): one note in full, as markdown.
 - ask_raj(question, context?): a first-person answer from the AI clone, with numbered citations and a source list.
 - assess_fit(role_title, job_description, company?, culture_notes?): overall verdict, technical and culture scores with strengths, gaps and evidence, unknowns, and questions for Raj.
 
@@ -117,7 +121,7 @@ Suggested flow: get_profile, then assess_fit with the full job description, then
 
 ## Limits
 
-- Only ask_raj and assess_fit count. get_profile, get_resume, list_topics, the resource and the prompt are free.
+- Only ask_raj and assess_fit count. Every other tool, the resource and the prompt are free.
 - Anonymous: ${limits.mcpAnonPerDay} ask_raj/assess_fit calls per day per client.
 - API key: a per-key daily limit (500 by default).
 - assess_fit: at most ${limits.fitPerDay} per day per client or key.
@@ -128,6 +132,11 @@ Suggested flow: get_profile, then assess_fit with the full job description, then
 
 A key gives your company's agent its own higher daily limit and lets Raj see which company asked what. To request one, email ${RESUME.email} with your company name and what your agent will do. Send it as "Authorization: Bearer rc_…".
 `
+}
+
+function notesSection(origin: string): string {
+  if (!NOTES.length) return ''
+  return `## Notes\n\n${NOTES.map((n) => `- [${n.title}](${origin}/notes/${n.slug}): ${n.summary} (${NOTE_KINDS[n.kind].label}, ${n.date})`).join('\n')}\n\n`
 }
 
 function indent(text: string): string {

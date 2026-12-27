@@ -44,7 +44,7 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 - `app/` — routes. `page.tsx` is the resume site, `terminal/`, `studio/`, `mac/`, `api/` (chat, fit, mcp, admin, auth).
 - `app/components/site/` — one file per section of `/` (`hero.tsx` + `cloud/`, `profile`, `numbers`, `work`, `builds`, …), plus `site-context.tsx` (citations, skill filter, the Ask panel) and the chrome (`top-bar`, `dock`, `boot`, `footer-bar`).
 - `lib/` — server and shared modules: `rag/`, `llm/`, `mcp/`, `auth/`, `security/`, `db/`, `shell/`, `client/`.
-- `content/` — public data: `resume.ts` (single source for site, terminal, MCP, public corpus), `work-notes.json` (public notes the clone and MCP can quote), `topics.ts`, `questions/`.
+- `content/` — public data: `resume.ts` (single source for site, terminal, MCP, public corpus), `work-notes.json` (public notes the clone and MCP can quote), `notes.json` (the posts at `/notes`), `topics.ts`, `questions/`.
 - `interview/raj-interview.html` — standalone interview stack. Answers export to `private/` (gitignored).
 - `migrations/` — D1 schema. `test/helpers/d1.ts` runs the same SQL in tests.
 - `counter/` — the score counter at counter.curlycloud.dev: one static page (`public/index.html`) on its own Worker, `score-counter`. Scores stay in the visitor's localStorage. `bun run counter:dev` serves it on port 8790.
@@ -78,6 +78,7 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 - **Worker size.** The OpenNext bundle is ~2.3 MiB gzipped (free plan limit 3 MiB). Check `bunx wrangler deploy --dry-run` before adding heavy dependencies.
 - **Replayed assistant turns need their `sig`.** The clone drops assistant turns without the signature from that answer's `done` event (`lib/rag/turns.ts`), so a test or eval history with plain assistant turns loses them silently. Sign admin-trusted histories with `signTurns`.
 - **`content/work-notes.json` is public**, unlike notes added in the studio: anyone can read it here, and the clone quotes it. Add only what Raj has cleared for publishing. `clone:seed` replaces these notes, so a studio edit to one is lost, and one removed from the file is deleted.
+- **`content/notes.json` is generated.** Posts are drafted in the private repo `radroid/notes-drafts`; merging one there runs `scripts/publish-notes.ts` and pushes the result here, so a hand edit is overwritten. Never put a draft in this repo or in a PR here: both are public.
 - **Rerank is a vote, not a verdict.** `bge-reranker-base` scores long chunks near zero; it's fused into RRF with BM25 and dense. Keep it that way unless evals say otherwise.
 - **Mac theme is scoped** to `.mac-root` (set by `app/mac/layout.tsx`). Don't style `body` for it.
 - **Motion has tiers.** `BOOT_SCRIPT` (`app/lib/motion.ts`, inlined in `<head>`) sets `html[data-motion]` (`high`, `medium`, `saver`) and `data-boot` before first paint. For "no motion" styles use the `still:` variant (Saver, or reduced motion unless the visitor picked a tier), and `motionOff()` in scripts. Don't check `prefers-reduced-motion` on its own.

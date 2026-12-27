@@ -10,6 +10,8 @@ const TOOLS: { name: string; args: string; does: string }[] = [
   { name: 'get_profile', args: '', does: 'Who I am, skills, links, and the topics the clone can speak to.' },
   { name: 'get_resume', args: 'format', does: 'The full resume as Markdown or JSON.' },
   { name: 'list_topics', args: '', does: 'What the clone knows about, with coverage counts.' },
+  { name: 'list_notes', args: '', does: 'My published notes, newest first.' },
+  { name: 'get_note', args: 'slug', does: 'One note in full, as Markdown.' },
 ]
 
 const PICK = 'Pick a tool to see what it does.'

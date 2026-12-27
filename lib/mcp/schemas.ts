@@ -115,6 +115,14 @@ export const topicsOutput = {
   note: z.string(),
 }
 
+export const noteInput = {
+  slug: z.string().trim().min(1).max(120).describe('The note’s slug, from list_notes.'),
+}
+
+export const notesOutput = {
+  notes: z.array(z.object({ slug: z.string(), title: z.string(), kind: z.string(), date: z.string(), summary: z.string(), url: z.string() })),
+}
+
 export const profileOutput = {
   name: z.string(),
   role: z.string(),
