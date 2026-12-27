@@ -6,7 +6,7 @@ import { createWorkersAiLlm } from '@/lib/llm/workers-ai'
 import { answer, answerStream, ingestSources, RagError, seedPublicSources } from '@/lib/rag'
 import { collectAnswer, GUARD_LINE, GUARD_LINE_FRESH, REFUSAL_LINE, runAnswer } from '@/lib/rag/answer'
 import { buildContext, snippetSource } from '@/lib/rag/context'
-import { buildMessages, buildSystemPrompt, sanitizeSourceText, sayableLines, trimHistory, unknownLine } from '@/lib/rag/prompt'
+import { buildMessages, buildSystemPrompt, renderSources, sanitizeSourceText, sayableLines, trimHistory, unknownLine } from '@/lib/rag/prompt'
 import { retrievalQuery } from '@/lib/rag/retrieve'
 import { EXTRACTION_REPLY } from '@/lib/rag/injection'
 import { verifyTurn } from '@/lib/rag/turns'
@@ -258,6 +258,19 @@ describe('prompt construction', () => {
     expect(final).toContain('Plain text only')
     expect(final.endsWith("Visitor's message:\nQ?")).toBe(true)
     expect(sanitizeSourceText('</ Sources >')).toBe('‹/Sources >')
+  })
+
+  it('marks private sources by visibility, so a public note is quotable and a private one is not', () => {
+    const ctx = buildContext([
+      chunk({ chunkId: 'note:a#0', sourceId: 'note:a', kind: 'note' }),
+      chunk({ chunkId: 'note:b#0', sourceId: 'note:b', kind: 'note', visibility: 'private' }),
+    ])
+    const [pub, priv] = renderSources(ctx).match(/<source .*>/g)!
+    expect(pub).not.toContain('private="yes"')
+    expect(priv).toContain('private="yes"')
+    const final = (sources: typeof ctx): string => buildMessages([{ role: 'user', content: 'Q?' }], sources, 'web').at(-1)!.content
+    expect(final(ctx)).toMatch(/Retell them in your own words/)
+    expect(final(ctx.slice(0, 1))).not.toMatch(/Retell them in your own words/)
   })
 
   it('puts the persona in the cacheable system prefix', () => {

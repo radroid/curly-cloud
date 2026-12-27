@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resumeSources } from '@/content/resume'
+import { workNoteSources } from '@/content/work-notes'
 import { getCorpusVersion } from '@/lib/db'
 import { corpusStats, deleteSources, getSource, ingestSources, listSources, listTopics, retrieve, seedPublicSources } from '@/lib/rag'
 import { IngestLimitError } from '@/lib/rag/ingest'
@@ -42,7 +43,7 @@ describe('ingestSources', () => {
     const env = createTestEnv()
     const seeded = await seedPublicSources(env)
     const n = resumeSources().length
-    expect(seeded.upserted).toBe(n)
+    expect(seeded.upserted).toBe(n + workNoteSources().length)
     const trimmed = resumeSources().filter((s) => s.id !== 'resume:exp:eddy:tracker')
     const res = await ingestSources(env, trimmed, { replaceKind: 'resume' })
     expect(res.deleted).toBe(1)
@@ -53,6 +54,18 @@ describe('ingestSources', () => {
     await ingestSources(env, FAKE_PRIVATE)
     await ingestSources(env, trimmed, { replaceKind: 'resume' })
     expect(await getSource(env, FAKE_PRIVATE[0].id)).not.toBeNull()
+  })
+
+  it('a seed deletes work notes that were taken out of the file, and leaves private notes alone', async () => {
+    const env = createTestEnv()
+    const mine = { id: 'note:studio', kind: 'note' as const, visibility: 'private' as const, title: 't', body: 'b' }
+    const removed = { ...workNoteSources()[0], id: 'note:removed' }
+    await ingestSources(env, [mine, removed])
+    const seeded = await seedPublicSources(env)
+    expect(seeded.deleted).toBe(1)
+    expect(await getSource(env, removed.id)).toBeNull()
+    expect(await getSource(env, mine.id)).not.toBeNull()
+    expect(await getSource(env, workNoteSources()[0].id)).not.toBeNull()
   })
 
   it('bumps corpus_version on every ingest and delete', async () => {
@@ -119,7 +132,7 @@ describe('source listing and stats', () => {
     await ingestSources(env, FAKE_PRIVATE)
     const all = await listSources(env, { limit: 5 })
     expect(all.items).toHaveLength(5)
-    expect(all.total).toBe(resumeSources().length + 2)
+    expect(all.total).toBe(resumeSources().length + workNoteSources().length + 2)
     const interviews = await listSources(env, { kind: 'interview' })
     expect(interviews.items.map((s) => s.id).sort()).toEqual(FAKE_PRIVATE.map((s) => s.id).sort())
     expect(interviews.items[0].chunkCount).toBe(1)
@@ -130,23 +143,23 @@ describe('source listing and stats', () => {
 
     const topics = await listTopics(env)
     expect(topics.find((t) => t.topic === 'experience')).toMatchObject({ label: 'Experience' })
-    expect(topics.find((t) => t.topic === 'engineering')).toEqual({ topic: 'engineering', label: 'Engineering taste', count: 1 })
+    expect(topics.find((t) => t.topic === 'engineering')).toEqual({ topic: 'engineering', label: 'Engineering taste', count: 1 + workNoteSources().filter((n) => n.topic === 'engineering').length })
     expect(JSON.stringify(topics)).not.toMatch(/bisect/)
 
     const stats = await corpusStats(env)
-    expect(stats.sources).toMatchObject({ interview: 2, profile: 1, note: 0 })
+    expect(stats.sources).toMatchObject({ interview: 2, profile: 1, note: workNoteSources().length })
     expect(stats.chunks).toBe(stats.embedded)
     expect(stats.persona).toEqual({ updatedAt: null, chars: 0 })
   })
 })
 
 describe('retrieval end to end (fake embeddings)', () => {
-  it('finds the right resume bullets with hybrid search', async () => {
+  it('finds the right sources with hybrid search', async () => {
     const env = createTestEnv()
     await seedPublicSources(env)
     const hits = await retrieve(env, 'What did you build at Eddy?', { k: 8 })
     expect(hits).toHaveLength(8)
-    expect(hits.slice(0, 3).some((h) => h.sourceId.startsWith('resume:exp:eddy'))).toBe(true)
+    expect(hits.slice(0, 3).every((h) => /^(resume:exp|note):eddy/.test(h.sourceId))).toBe(true)
     expect(hits[0].scores.rrf).toBeGreaterThan(0)
     expect(hits[0].scores.rerank).not.toBeNull()
     const edu = await retrieve(env, 'nuclear engineering degree Manchester', { k: 3 })

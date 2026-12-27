@@ -489,7 +489,8 @@ export function resumeSources(data: ResumeData = RESUME): SourceInput[] {
     title: 'Resume · Skills',
     topic: 'skills',
     anchor: resumeAnchor('skills'),
-    body: data.skills.map((g) => `${g.label}: ${g.items.map((i) => i.label).join('; ')}.`).join('\n'),
+    // The heading gives search the words people use: no skill label says "programming language".
+    body: `Skills: programming languages, frameworks and tools.\n${data.skills.map((g) => `${g.label}: ${g.items.map((i) => i.label).join('; ')}.`).join('\n')}`,
   })
   out.push({
     id: 'resume:education',

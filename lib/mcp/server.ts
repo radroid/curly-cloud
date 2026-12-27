@@ -45,7 +45,7 @@ export interface RajMcpContext extends CallerContext {
 
 export const INSTRUCTIONS = `This server represents ${RESUME.name}, ${RESUME.role} in ${RESUME.location}, focused on AI engineering (MCP servers, RAG, agents, evals).
 
-ask_raj and assess_fit are answered by an AI clone of Raj, not Raj himself. The clone is grounded in his public resume and his own answers to interview questions. It answers in first person, cites numbered sources [n], and says when its sources don't cover something. Private sources are shown as labels only.
+ask_raj and assess_fit are answered by an AI clone of Raj, not Raj himself. The clone is grounded in his public resume, his public work notes and his own answers to interview questions. It answers in first person, cites numbered sources [n], and says when its sources don't cover something. Private sources are shown as labels only.
 
 To evaluate fit for a role:
 1. get_profile: overview, skills, and the topics the clone can speak to.
@@ -107,7 +107,7 @@ export function createRajMcpServer(ctx: RajMcpContext): McpServer {
     {
       title: 'Ask Raj (AI clone)',
       description:
-        'Ask Raj’s AI clone one question. Returns a first-person answer grounded in his resume and his own interview answers, with numbered citations and a source list. Good for how he approached specific projects, technical opinions, trade-offs, working style and what he wants next. Pass `context` (e.g. the role you are evaluating him for) to frame the answer. The clone says when its sources do not cover something. Counts against the daily limit.',
+        'Ask Raj’s AI clone one question. Returns a first-person answer grounded in his resume, his work notes and his own interview answers, with numbered citations and a source list. Good for how he approached specific projects, technical opinions, trade-offs, working style and what he wants next. Pass `context` (e.g. the role you are evaluating him for) to frame the answer. The clone says when its sources do not cover something. Counts against the daily limit.',
       inputSchema: askInput(limits),
       outputSchema: askOutput,
       annotations: { title: 'Ask Raj (AI clone)', ...READ_ONLY },
