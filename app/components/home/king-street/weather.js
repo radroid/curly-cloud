@@ -208,6 +208,7 @@ class Trodden {
  * @param {object} o.D the scene's light, which changes with day and night
  * @param {(x: number, y: number, z: number) => [number, number, number]} o.up a point above the road, on screen
  * @param {(x: number, y: number) => boolean} o.roof is the streetcar over this spot?
+ * @param {(x: number, y: number) => number} o.sun how much sun the streetcar lets through to the road here
  * @param {number} o.top the height of its roof
  * @param {(x: number, y: number) => number} o.lamp how much lamp light falls here, and `o.beam` how much headlight
  * @param {(m: Float32Array, colour: number[], alpha: number) => void} o.streaks draw plain ribbons
@@ -215,7 +216,7 @@ class Trodden {
  * @param {(x: number, d: number) => [number, number]} o.beside the spot d to the side of the track at x
  * @param {(x: number, y: number) => [number, number] | null} o.wind the push a moving streetcar gives the air here
  */
-export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoon, wind, beside }) {
+export function weather(E, look, { D, up, roof, sun, top, lamp, beam, streaks, raccoon, wind, beside }) {
   const falling = Array.from({ length: (look.drops || 0) + (look.flakes || 0) }, () => ({
     x: rnd(-30, W + 30),
     y: rnd(-30, H + 60),
@@ -297,18 +298,28 @@ export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoo
     if (f.x < -24 || f.x > W + 24 || f.y < -24 || f.y > H + 24) Object.assign(f, newLeaf(rnd(200, 300)))
   }
 
-  const drawLeaves = (some) => {
-    if (!some.length) return
-    const shade = [],
-      flat = LEAVES.map(() => [])
-    for (const f of some) {
-      const [x, y, k] = up(f.x, f.y, f.z),
-        turn = f.z > 0 ? 0.45 + 0.5 * Math.abs(Math.sin(E.t * 2.1 + f.p)) : f.squash
-      if (f.z < 150) card(shade, f.x + 0.6 + 0.62 * f.z, f.y + 0.8 + 0.71 * f.z, f.a, f.s, f.s * turn)
-      card(flat[f.k], x, y, f.a, f.s * k, f.s * turn * k)
+  /** How flat a leaf looks from above, rocking or lying. */
+  const turn = (f) => (f.z > 0 ? 0.45 + 0.5 * Math.abs(Math.sin(E.t * 2.1 + f.p)) : f.squash)
+  /** The leaves' shadows, on the road (z = 0) or on the streetcar's roof: whichever the sun meets first. */
+  const shadeLeaves = (z) => {
+    const shade = []
+    for (const f of leaves) {
+      if (f.z > 150 || f.z < z) continue
+      const x = f.x + 0.6 + 0.62 * (f.z - z),
+        y = f.y + 0.8 + 0.71 * (f.z - z)
+      if (z ? !roof(x, y) : !sun(x, y)) continue
+      const [a, b, k] = up(x, y, z)
+      card(shade, a, b, f.a, f.s * k, f.s * turn(f) * k)
     }
     // one leaf's shadow is much like another's
     if (shade.length) E.mesh(new Float32Array(shade), pictures[0], { u_mode: 1, u_col: [0.02, 0.022, 0.03], u_alpha: 0.5, u_lod: 1.6 })
+  }
+  const drawLeaves = (some) => {
+    const flat = LEAVES.map(() => [])
+    for (const f of some) {
+      const [x, y, k] = up(f.x, f.y, f.z)
+      card(flat[f.k], x, y, f.a, f.s * k, f.s * turn(f) * k)
+    }
     flat.forEach((m, k) => m.length && E.mesh(new Float32Array(m), pictures[k], { u_bump: 0.6, u_spec: 0.12 }))
   }
 
@@ -342,7 +353,12 @@ export function weather(E, look, { D, up, roof, top, lamp, beam, streaks, raccoo
     },
     /** On the road, under everything that walks or runs on it. */
     low() {
+      shadeLeaves(0)
       drawLeaves(leaves.filter((f) => f.z < LOW))
+    },
+    /** On the streetcar, once it is drawn. */
+    roof() {
+      shadeLeaves(top)
     },
     /** In the air, over everything. */
     high() {

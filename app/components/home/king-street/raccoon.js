@@ -1234,18 +1234,29 @@ export class Coon3 {
       sc = 1.9 / e.hw[0]
     return { i, sc, left: 1, bite: 3, mid: ((e.fx[3] + e.back) / 2) * sc * FS, half: e.half[2] * 0.8 * sc * FS, at: [0, 0, 0], p: [0, 0, 0], R: M3.id() }
   }
-  /** Shadow and contact dark on the road, then the animal and what it holds. Food that lies about is drawn with the pigeons. */
-  draw() {
-    const { E, S, rig: R, k, lit, glow, held } = this,
-      fb = E.sn
+  /** Where its shadow map looks: the middle of a ball around it, and how big that is. */
+  ball() {
+    const c = this.rig.ix.spine.at
+    return [[c[0], c[1], 12 * BIG], 50 * BIG]
+  }
+  /** What it is made of this frame, and its shadow map. */
+  cast() {
+    const { E, S, rig: R, k, lit, glow, held } = this
     const cw = E.cv.clientWidth || W,
       zoom = ((E.view[2] * E.cv.width) / W) * k,
       items = [{ m: this.M, mats: R.mats(), lit, glow, shells: zoom > 2.4 ? 18 : zoom > 1.2 ? 13 : 9 }]
     if (held && held.sc > 0.02) items.push({ ...this.item(held), lit, glow })
-    const c = R.ix.spine.at,
-      r = 50 * BIG
-    S.begin(items, [c[0], c[1], 12 * BIG], r)
+    S.begin(items, ...this.ball())
     if (zoom > 1.3) items.push({ m: this.whiskers(), mats: this.wh.mats, lit, glow, noshade: true })
+    this.parts = items
+  }
+  /**
+   * After cast(): shadow and contact dark on the road, then the animal and what it holds. Food that lies about is drawn with the pigeons.
+   * `shade`: the other shadow map, when something in it is between the animal and the sun.
+   */
+  draw(shade) {
+    const { E, S, rig: R, k, lit, glow } = this,
+      fb = E.sn
     const B = (n, p, q) => [...R.pt(n, p), q * k],
       balls = [
         B('hip', [-16, 0, 13], 10),
@@ -1256,7 +1267,9 @@ export class Coon3 {
         ...this.legs.filter((l) => !l.free || l.free < 0.5).map((l) => [l.x, l.y, l.z + 1.2, 2.6 * k]),
       ]
     S.shadow(fb, { soft: 0.1, lit, glow, balls, ao: 0.85 })
-    S.draw(fb, items)
+    // the pigeons were drawn since cast(), from where they are seen
+    S.camera(S.orbit)
+    S.draw(fb, this.parts, shade)
     if (this.crumbs.length)
       E.points(
         this.crumbs.map((q) => {

@@ -2,6 +2,13 @@ import { COMMON, POOL, VS_FULL } from './engine'
 
 // Two daylight scenes on Toronto streetcar track, drawn after photographs: a close-up of crossing rails, and (in king.js) a King Street crosswalk with a Flexity going by.
 
+/** The streetcar's shade: each section's middle, turn and half length, then its half width and height. */
+export const CAR = `
+uniform vec4 u_car[5];uniform vec3 u_ce;uniform int u_nc;
+float rb(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+/** How much sun gets past one section to the road, q from its middle. off: how much further a shadow falls for each unit of height. */
+float past(vec2 q,float cs,float sn,vec2 be,vec2 off){float bx=1e4;for(int k=0;k<=5;k++){vec2 r=q-off*u_ce.z*float(k)/5.;bx=min(bx,rb(vec2(r.x*cs+r.y*sn,-r.x*sn+r.y*cs),be,16.));}return smoothstep(-2.5,4.5,bx);}`
+
 // ---- track: rails(p) fills A,B (distance to the nearest two rails) and the masks for running head, flangeway and guard strip.
 export const RAILS = (k, body) => `
 const float K=${k};float A,B,hd,gv,gu;
@@ -44,8 +51,9 @@ export const FS_DAYLIT = (rails, extra) =>
   COMMON +
   rails +
   POOL +
+  CAR +
   `
-in vec2 v_uv;out vec4 o;uniform sampler2D u_bed,u_sim;uniform float u_t;uniform vec3 u_amb,u_sunc,u_L;uniform vec4 u_car[5];uniform vec3 u_ce;uniform int u_nc;
+in vec2 v_uv;out vec4 o;uniform sampler2D u_bed,u_sim;uniform float u_t;uniform vec3 u_amb,u_sunc,u_L;
 ${extra}
 uniform vec4 u_hb,u_ball[10],u_tl;uniform vec2 u_hd;uniform vec3 u_hc,u_wc;uniform int u_nb;uniform float u_win,u_wet,u_snow;uniform sampler2D u_trod,u_lies;
 /** One headlight on the road, less whatever the animal and its food keep off it. */
@@ -56,7 +64,6 @@ vec3 sky(vec2 e){float cl=smoothstep(.42,.72,fbm(e*.0075+vec2(u_t*.006,2.)));vec
 float trod(vec2 p){return texture(u_trod,uvOf(p)).r;}
 
 float Bh(vec2 p){return texture(u_bed,uvOf(p)).a;}float S(vec2 p){return texture(u_sim,uvOf(p)).r;}
-float rb(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 void main(){vec2 p=wp(v_uv);float e=.55;vec4 b=texture(u_bed,uvOf(p));rails(p);float steel=steelM();
  vec2 gh=vec2(Bh(p+vec2(e,0))-Bh(p-vec2(e,0)),Bh(p+vec2(0,e))-Bh(p-vec2(0,e)))/(2.*e);
  vec2 gs=vec2(S(p+vec2(2,0))-S(p-vec2(2,0)),S(p+vec2(0,2))-S(p-vec2(0,2)))*.25+.004*vec2(sin(p.x*.16+p.y*.07+u_t*1.3),sin(p.y*.19-p.x*.05-u_t*1.1));
@@ -68,8 +75,8 @@ void main(){vec2 p=wp(v_uv);float e=.55;vec4 b=texture(u_bed,uvOf(p));rails(p);f
   gh=mix(gh,lies.rg-vec2(tx,ty)*.1+.008*(vec2(vn(p*.9),vn(p*.9+7.))-.5),smoothstep(0.,.4,cov));}
  vec3 n=normalize(vec3(-gh*mix(15.,2.,steel),1.)),nw=normalize(vec3(-gs*2.2,1.));n=normalize(mix(n,nw,w));vec3 L=normalize(u_L);
  vec2 off=-L.xy/L.z;float sh=1.-.62*wire(p),ao=1.,wg=0.;
- for(int i=0;i<5;i++){if(i>=u_nc)break;float cs=cos(u_car[i].z),sn=sin(u_car[i].z);vec2 q=p-u_car[i].xy,be=vec2(u_car[i].w,u_ce.y);float bx=1e4;vec2 l=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);ao*=mix(.2,1.,smoothstep(-8.,26.,rb(l,be,16.)));if(u_win>0.){float ds=max(abs(l.y)-u_ce.y,0.);wg+=smoothstep(12.+ds*.4,-14.-ds*.4,abs(l.x)-be.x+18.)*mix(.8+.3*cos(l.x*.093+u_car[i].w),.8,smoothstep(0.,46.,ds))*exp(-ds/38.)*smoothstep(-6.,8.,ds);}
-  for(int k=0;k<=5;k++){vec2 r=q-off*u_ce.z*float(k)/5.;bx=min(bx,rb(vec2(r.x*cs+r.y*sn,-r.x*sn+r.y*cs),be,16.));}sh*=smoothstep(-2.5,4.5,bx);}sh*=pool(p);float hl=0.;if(u_hb.w>0.)hl=head(p,-1.)+head(p,1.);vec3 ex=u_hc*hl*(.55+.45*n.z)+u_wc*u_win*wg*n.z;if(u_tl.w>0.){vec2 d=p-u_tl.xy;ex+=vec3(.9,.035,.02)*u_tl.w*u_tl.z/(1.+dot(d,d)/2600.);}
+ for(int i=0;i<5;i++){if(i>=u_nc)break;float cs=cos(u_car[i].z),sn=sin(u_car[i].z);vec2 q=p-u_car[i].xy,be=vec2(u_car[i].w,u_ce.y);vec2 l=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);ao*=mix(.2,1.,smoothstep(-8.,26.,rb(l,be,16.)));if(u_win>0.){float ds=max(abs(l.y)-u_ce.y,0.);wg+=smoothstep(12.+ds*.4,-14.-ds*.4,abs(l.x)-be.x+18.)*mix(.8+.3*cos(l.x*.093+u_car[i].w),.8,smoothstep(0.,46.,ds))*exp(-ds/38.)*smoothstep(-6.,8.,ds);}
+  sh*=past(q,cs,sn,be,off);}sh*=pool(p);float hl=0.;if(u_hb.w>0.)hl=head(p,-1.)+head(p,1.);vec3 ex=u_hc*hl*(.55+.45*n.z)+u_wc*u_win*wg*n.z;if(u_tl.w>0.){vec2 d=p-u_tl.xy;ex+=vec3(.9,.035,.02)*u_tl.w*u_tl.z/(1.+dot(d,d)/2600.);}
  float foc=clamp(1.+(S(p+vec2(3,0))+S(p-vec2(3,0))+S(p+vec2(0,3))+S(p-vec2(0,3))-4.*S(p))*-1.6,.4,2.2);
  vec3 c=al*(u_amb*(.62+.45*n.z)*ao+ex+u_sunc*max(dot(n,L),0.)*sh*mix(1.,foc,w*.7));c+=steel*(.3+.7*hd)*ex*(.1+.25*vn(vec2(A*2.,p.x*.021+p.y*.013)));
  vec3 hv=normalize(L+vec3(0,0,1.));float ph=max(dot(n,hv),0.);
