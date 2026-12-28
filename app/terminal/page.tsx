@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   // Absolute: the root layout's '%s — Raj Dholakia' template would double the name.
   title: { absolute: 'Terminal — Raj Dholakia' },
   description:
-    'Browse Raj Dholakia’s AI-engineering résumé from a shell: ls and cat through his work, ask his AI clone a question, and pick up terminal basics along the way.',
+    'Browse Raj Dholakia’s résumé from a shell: ls and cat through his work, ask his AI clone a question, and pick up terminal basics along the way.',
   alternates: { canonical: '/terminal' },
 }
 

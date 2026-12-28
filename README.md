@@ -1,6 +1,6 @@
 # curlycloud.dev
 
-Raj Dholakia's AI-Engineer resume, with an AI clone of Raj built in.
+Raj Dholakia's resume, with an AI clone of Raj built in.
 
 | Where | What |
 |-------|------|

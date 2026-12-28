@@ -13,7 +13,7 @@ export function TerminalTopBar() {
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           <Image src="/raj-avatar.webp" alt="" width={28} height={28} className="size-7 rounded-full" priority />
           <span className="truncate font-semibold tracking-tight">Raj Dholakia</span>
-          <span className="hidden font-mono text-xs text-term-dim sm:inline">AI Engineer</span>
+          <span className="hidden font-mono text-xs text-term-dim sm:inline">Product Engineer</span>
         </Link>
         <div className="ml-auto flex items-center gap-1 sm:gap-4">
           <Link
