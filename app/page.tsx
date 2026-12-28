@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import Image from 'next/image'
 import eccc from '@/content/cards/eccc.webp'
 import github from '@/content/cards/github.webp'
+import gong from '@/content/cards/gong.webp'
 import linkedin from '@/content/cards/linkedin.webp'
 import resume from '@/content/cards/resume.webp'
 import x from '@/content/cards/x.webp'
@@ -106,7 +107,14 @@ export default function Home(): React.ReactNode {
               name="Open data licence"
               picture={eccc}
             />
-            .
+            . The streetcar’s gong is a real one, cleaned up from a video by{' '}
+            <SiteLink
+              word="Sky’s Trains"
+              href="https://commons.wikimedia.org/wiki/File:TTC_509_Harbourfront_Streetcar_on_Queen%27s_Quay_(March_2025)_001.webm"
+              name="CC BY 3.0"
+              picture={gong}
+            />{' '}
+            (CC BY 3.0).
           </p>
         </div>
       </main>

@@ -1,4 +1,5 @@
 import { Engine, H, W } from './engine'
+import { fetchGong } from './gong'
 import { rnd } from './paint'
 import { KING_STREET, PAINTING } from './street'
 
@@ -168,6 +169,7 @@ export function mountKingStreet(canvas, models, { still = false, dark = false, l
   E.render()
   awake = still ? 0 : 1
   go()
+  fetchGong()
   return {
     night(on) {
       E.dark = on

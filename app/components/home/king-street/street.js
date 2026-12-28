@@ -1,9 +1,11 @@
 import { DAY, FS_CONCRETE, FS_DAYLIT, FS_SNOW, NIGHT, RAILS, ground } from './road'
 import { FB2, N2, bake, cvs, flatHeight, mixc, relief, rnd, ss } from './paint'
 import { H, TAU, W, clamp, ease, mix, ribbon, rng } from './engine'
-import { BIG, Coon3 } from './raccoon'
+import { BIG, Coon3, lie } from './raccoon'
+import { gong } from './gong'
 import { Flock3 } from './pigeons'
 import { LOOKS, weather } from './weather'
+import { M3 } from './stage3'
 
 /** A plain white picture, tinted when it is drawn: the overhead wires and the pantograph. */
 function solid() {
@@ -615,8 +617,9 @@ export const KING_STREET = {
         const k = clamp((s - tab[a][2]) / (tab[b][2] - tab[a][2]), 0, 1)
         return [mix(tab[a][0], tab[b][0], k), mix(tab[a][1], tab[b][1], k)]
       }
-    // the car: d is how far along the track its front is
-    const IN = sAt(-40),
+    // the car: d is how far along the track its front is. It sets out from FAR, so that its headlights come first, and shows from IN.
+    const FAR = sAt(-700),
+      IN = sAt(-40),
       LINE = sAt(243),
       OUT = sAt(W + 90) + LEN,
       V = 155,
@@ -630,9 +633,10 @@ export const KING_STREET = {
         right: 0,
       },
       M = CARS.map(([hl, kind]) => ({ hl, kind, rev: kind === 3, x: 0, y: 0, a: 0, c: 1, n: 0 }))
-    const settle = () => {
-      let S = car.d - NOSE
-      for (const m of M) {
+    /** Lay the sections out along the track with the streetcar's front at d. */
+    const lay = (d, sections) => {
+      let S = d - NOSE
+      for (const m of sections) {
         const f = at(S - 14),
           r = at(S - 2 * m.hl + 14)
         m.x = (f[0] + r[0]) / 2
@@ -643,8 +647,9 @@ export const KING_STREET = {
         m.seen = m.x > -m.hl - 90 && m.x < W + m.hl + 90
         S -= 2 * m.hl + GAP
       }
+      return sections
     }
-    settle()
+    lay(car.d, M)
     const wd = (m, lx, ly, z) => up(m.x + lx * m.c - ly * m.n, m.y + lx * m.n + ly * m.c, z),
       local = (m, x, y) => [(x - m.x) * m.c + (y - m.y) * m.n, -(x - m.x) * m.n + (y - m.y) * m.c]
     const cab = (m) => m.kind === 0 || m.rev,
@@ -736,19 +741,52 @@ export const KING_STREET = {
           }),
         )
       }
-    const over = (x, y, pad = 0) =>
-      M.some((m) => {
-        if (!m.seen) return false
-        const k = (CC[2] - 60) / CC[2],
-          [lx, ly] = local(m, CC[0] + (x - CC[0]) * k, CC[1] + (y - CC[1]) * k)
-        return Math.abs(lx) < m.hl + 24 + pad && Math.abs(ly) < HW + 8 + pad
-      })
-    const under = (x, y, pad) =>
+    /** Is (x, y) in the picture on the streetcar, or within `pad` of it? It leans, so look at the foot of its sides and at the edge of its roof. */
+    const over = (x, y, pad = 0, sections = M) =>
+      sections.some(
+        (m) =>
+          m.seen &&
+          [Z0, Z1].some((z) => {
+            const k = 1 - z / CC[2],
+              [lx, ly] = local(m, mix(CC[0], x, k), mix(CC[1], y, k))
+            return Math.abs(lx) < m.hl + 29 + pad && Math.abs(ly) < HW + pad
+          }),
+      )
+    const under = (x, y) =>
       M.some((m) => {
         if (!m.seen) return false
         const [lx, ly] = local(m, x, y)
-        return Math.abs(lx) < m.hl + 20 + pad && Math.abs(ly) < HW + pad
+        return Math.abs(lx) < m.hl + 20 && Math.abs(ly) < HW
       })
+    // The strip of the picture that a passing streetcar covers: its far edge and its near edge, every 8 units from x = -64. The roof
+    // leans over the far side of the track, and on the bends the sections swing out.
+    const ghost = M.map((m) => ({ ...m })),
+      swath = Array.from({ length: 77 }, () => [H, 0])
+    for (let d = IN; d < OUT; d += 16)
+      for (const m of lay(d, ghost))
+        if (m.seen)
+          for (const side of [-HW, HW])
+            for (const z of [Z0, Z1]) {
+              const e = m.hl + (cab(m) ? 29 : 17),
+                [a, b] = [wd(m, -e, side, z), wd(m, e, side, z)].sort((p, q) => p[0] - q[0])
+              for (let i = Math.max(0, Math.ceil((a[0] + 64) / 8)); i < swath.length && i * 8 - 64 <= b[0]; i++) {
+                const y = mix(a[1], b[1], (i * 8 - 64 - a[0]) / (b[0] - a[0]))
+                swath[i][0] = Math.min(swath[i][0], y)
+                swath[i][1] = Math.max(swath[i][1], y)
+              }
+            }
+    /** Where (x, y) in the picture is from that strip: which side of it (-1 the far one), and how far outside it. */
+    const beside = (x, y) => {
+        const [far, near] = edges(x)
+        return y < (far + near) / 2 ? [-1, far - y] : [1, y - near]
+      },
+      edges = (x) => {
+        const f = clamp((x + 64) / 8, 0, swath.length - 1.001),
+          i = Math.floor(f)
+        return [0, 1].map((k) => mix(swath[i][k], swath[i + 1][k], f - i))
+      },
+      /** The spot at x, `far` outside the strip on one side of it. */
+      spot = (x, side, far) => [x, edges(x)[side < 0 ? 0 : 1] + side * far]
     /** How much sun reaches (x, y), `z` above the road: 0 in the car's shadow. */
     const sunAt = (x, y, z = 0) => {
       const h = 74 - z
@@ -774,20 +812,17 @@ export const KING_STREET = {
           }
         return NIGHT.win.map((v) => v * s * on * 1.5)
       }
-    /** Could a part of the raccoon be at (x, y) without a streetcar already being there, or too close to stop? */
-    const clear = (x, y) => {
-      const [qx, d] = onTrack(x, y),
-        s = sAt(qx)
-      return (
-        Math.abs(d) > HW + 15 * BIG || car.off > 0 || car.d - LEN > s + 44 * BIG || car.d < s - 26 * (BIG - 1) - (car.v < 1 ? 26 : 74 + (car.v * car.v) / 150)
-      )
-    }
-    // the raccoon lives by the crosswalk, and looks before it steps out
-    const EDGE = HW + 27 * BIG,
+    // The raccoon lives by the crosswalk, and looks before it steps out. Distances from the strip, in the picture: closer than NEAR
+    // and the streetcar stops for it; its nose keeps EDGE away until it is its turn. AHEAD is how far short of it the streetcar stops.
+    const NEAR = 10,
+      EDGE = 26,
       AHEAD = 32 + 26 * BIG,
-      SIT = HW + 12,
-      UP = HW + 21 * BIG,
-      /* how near the rails, and how far ahead of the streetcar, its middle may be */ room = (v) => (v * v) / 150,
+      /* what the streetcar needs to stop */ room = (v) => (v * v) / 150,
+      /** Could a part of the raccoon be at (x, y) without a streetcar already being there, or too close to stop? */
+      clear = (x, y) => {
+        const s = sAt(onTrack(x, y)[0])
+        return beside(x, y)[1] > NEAR || car.off > 0 || car.d - LEN > s + 44 * BIG || car.d < s - 26 * (BIG - 1) - (car.v < 1 ? 26 : 74 + room(car.v))
+      },
       coon = new Coon3(E, {
         len: 66 * BIG,
         x: 392,
@@ -797,33 +832,38 @@ export const KING_STREET = {
         turn: 1.9,
         dash: 118,
         eye: CC,
+        /** Somewhere to amble to, a little more often than not across the rails. Once it is on them it goes on to the side it was bound for. */
         roam: () => {
-          const [, d] = onTrack(coon.g.x, coon.g.y),
-            cross = Math.random() < 0.55 ? -1 : 1,
-            side = (d > 0 ? 1 : -1) * cross
-          return side > 0 ? offTrack(rnd(338, 420), rnd(108, 138)) : offTrack(rnd(340, 408), rnd(-130, -108))
+          const side = coon.out ? beside(...coon.to)[0] : beside(coon.g.x, coon.g.y)[0] * (Math.random() < 0.55 ? -1 : 1)
+          return side > 0 ? spot(rnd(338, 420), 1, rnd(40, 66)) : spot(rnd(350, 400), -1, rnd(20, 30))
         },
+        /** Must it wait before it walks on toward (tx, ty)? */
         gate(g, tx, ty) {
-          const [qx, d0] = onTrack(g.x, g.y),
-            [, d1] = onTrack(tx, ty)
-          coon.out = Math.abs(d0) < EDGE
-          {
-            const l = Math.hypot(tx - g.x, ty - g.y) || 1,
-              w = Math.min(l, 30 * BIG)
-            if (!car.off) for (const r of [w, w * 0.5]) if (under(g.x + ((tx - g.x) / l) * r, g.y + ((ty - g.y) / l) * r, 12 * BIG)) return true
-          }
-          if (coon.out || (d0 * d1 > 0 && Math.abs(d1) > EDGE - 8)) return false
-          if (Math.abs(d0) > EDGE + 13) return false
-          const s = sAt(qx),
-            tail = car.d - LEN
-          if (car.off > 0 || tail > s + 44 * BIG) {
-            coon.out = true
-            return false
-          }
-          if (car.d > s - AHEAD || (car.right > 0 && car.d > IN)) return true
-          const go = s - AHEAD - car.d > room(car.v) + 16
-          if (go) coon.out = true
-          return !go
+          const l = Math.hypot(tx - g.x, ty - g.y) || 1,
+            w = Math.min(l, 40)
+          if (!car.off) for (const r of [w, w * 0.5]) if (over(g.x + ((tx - g.x) / l) * r, g.y + ((ty - g.y) / l) * r, EDGE)) return true
+          if (coon.out) return false
+          const [side, far] = beside(g.x, g.y),
+            [to, end] = beside(tx, ty)
+          if ((side === to && end > EDGE + 4) || far > EDGE + 14) return false
+          const s = sAt(onTrack(g.x, g.y)[0])
+          coon.out = car.off > 0 || car.d - LEN > s + 44 * BIG || (!(car.right > 0 && car.d > IN) && s - AHEAD - car.d > (car.v < 1 ? -4 : room(car.v) + 16))
+          return !coon.out
+        },
+        /** Until it is its turn it can walk along the edge of the strip, but no nearer than it was at (x, y). */
+        keep(g, x, y) {
+          if (coon.out) return
+          const [side, far] = beside(g.x, g.y),
+            least = Math.min(EDGE, beside(x, y)[1])
+          if (far < least) g.y += side * (least - far)
+        },
+        /** As it turns, its back end swings: how far to step away from the strip, `most` at a time, so that its tail stays out of it. */
+        aside(spine, most) {
+          if (coon.out) return 0
+          const side = beside(...spine[0])[0]
+          let need = 0
+          for (let i = 0; i < 28; i += 3) need = Math.max(need, NEAR + (i < 18 ? 16 : 12) - beside(...spine[i])[1])
+          return side * Math.min(need, most)
         },
         land: (x, y, f, v) => {
           coon.spill([x, y, 1.2], f.i, Math.round(clamp(v / 26, 1, 9)), 34, f.B.v[0] * 0.35, f.B.v[1] * 0.35, 46)
@@ -834,52 +874,66 @@ export const KING_STREET = {
         },
         foot: (l) => sky?.trodden?.paw(l, BIG),
         traffic: () => at(car.d),
-        /** Is there room to sit at (x, y) facing `a`? Never out toward rails that a streetcar is on or near, or out of the picture. */
-        room(x, y, a, L) {
-          for (const q of [0.35, 0.7, 1]) {
-            const px = x + Math.cos(a) * L * q,
-              py = y + Math.sin(a) * L * q
-            if (px < 26 || px > W - 26 || py < 34 || py > H - 12 || ((!coon.out || coon.st === 'carry') && Math.abs(onTrack(px, py)[1]) < UP) || !clear(px, py))
-              return false
-          }
-          return true
+        /**
+         * Is there room to sit up at (x, y) facing `a`, in the picture and clear of any streetcar? How far it reaches up and down the
+         * picture, stretched out too for when it gets up again. While it eats the view leans, and draws its head well above its feet.
+         */
+        room(x, y, a, eats) {
+          const s = Math.sin(a),
+            above = Math.max(eats ? 54 - (s > 0 ? 20 : 10) * s : 22 - 34 * Math.min(s, 0), 46 * s),
+            below = Math.max(eats ? 28 + (s > 0 ? 29 : -8) * s : 22 + 14 * Math.max(s, 0), -46 * s),
+            [side, far] = beside(x, y)
+          if (x < 36 || x > W - 36 || y - above < -16 || y + below > H + 8) return false
+          if (far > NEAR + (side < 0 ? below : above)) return true
+          // or right on the rails, with the streetcar waiting for it
+          return coon.out && coon.st !== 'carry' && far < 0 && [17, 34, 48].every((r) => clear(x + Math.cos(a) * r, y + s * r))
         },
-        clear: (x, y) => clear(x, y),
-        /** How far (x, y) should move to give a passing streetcar's side some space. */
-        push(x, y) {
-          for (const m of M) {
-            if (!m.seen) continue
-            const [lx, ly] = local(m, x, y),
-              q = HW + 13 * BIG - Math.abs(ly)
-            if (q > 0 && Math.abs(lx) < m.hl + 55) {
-              const s = ly < 0 ? -1 : 1
-              return [-m.n * s * q, m.c * s * q, q]
-            }
-          }
-          return null
-        },
+        haven: () => haven(),
       })
     coon.rest = 5
     coon.to = offTrack(362, -118)
-    coon.out = true
     coon.lit = 1
-    /** The nearest spot on that side with room to sit clear of the rails. */
-    const haven = (q, s) => {
-      for (let i = 0; i < 60; i++) {
-        const p = offTrack(clamp(q + (i % 2 ? 1 : -1) * i * 5, 50, 430), s * 136)
-        if (p[0] > 34 && p[0] < W - 34 && p[1] > 26 && p[1] < H - 22) return p
-      }
-      return offTrack(q, s * 119)
+    /** How far the nearest part of the raccoon is from the strip, as drawn. */
+    let margin = 0
+    /** The nearest way clear of the rails that does not lead past the streetcar's nose: out, then along them, so that its tail is clear too. */
+    const haven = () => {
+      const { g } = coon,
+        here = beside(g.x, g.y)[0]
+      let best = [Infinity]
+      for (let x = 50; x <= W - 50; x += 10)
+        for (const side of [-1, 1])
+          for (const on of [-75, 75]) {
+            const way = [spot(x, side, 58), spot(x + on, side, 58)]
+            if ((side !== here && !coon.out) || way.some(([x, y]) => x < 50 || x > W - 50 || y < 36 || y > H - 30)) continue
+            // and rather on than back
+            let far = Math.hypot(x - g.x, way[0][1] - g.y) - Math.cos(g.a) * on * 0.4
+            if (!car.off) for (const t of [0.3, 0.5, 0.7, 0.9]) if (over(mix(g.x, x, t), mix(g.y, way[0][1], t), EDGE + 8)) far += 1e3
+            if (far < best[0]) best = [far, way]
+          }
+      return best[1]
     }
+    /** The streetcar's warning: its lamps flash, the raccoon makes way, and the pigeons near its front go up. */
     const ring = () => {
       car.lamp = 1.1
       car.right = 6
-      const [qx, d] = onTrack(coon.g.x, coon.g.y)
-      if (Math.abs(d) < EDGE + 22) coon.shoo(...haven(clamp(qx, 60, 430), d < 0 ? -1 : 1))
+      if (coon.out || margin < NEAR + 14) coon.shoo(haven())
       else coon.startle()
-      const [x, y] = at(car.d)
+      const [x, y] = at(car.off > 0 ? IN : car.d)
       coon.heed(x, y)
       flock.scare(x, y, 190, 0.7)
+    }
+    /** The lamps flash twice. */
+    const flash = () => (car.lamp % 0.55 > 0.2 ? 1 : 0)
+    /** What a visitor gets for tapping the streetcar. When the scene rings by itself it is silent. */
+    const clang = () => {
+      ring()
+      gong()
+    }
+    /** Could a piece of food be at (x, y, z), t seconds from now, and be seen clear of the streetcar? */
+    const free = (x, y, z, t) => {
+      const [d, v] = car.off > 0 ? [FAR - car.off * V, V] : [car.d, car.v],
+        [px, py] = up(x, y, z)
+      return !over(px, py, 18, lay(d + Math.min(V * t, v * t + 22 * t * t), ghost))
     }
     // What the pigeons see of the raccoon: circles over its body, on the road and as drawn, as it stands this frame.
     let outline = []
@@ -900,23 +954,52 @@ export const KING_STREET = {
       }
     }
     // The pigeons see the streetcar coming before it is in the picture. Its roof leans over the far side of the track, and would
-    // hide a bird that stood close to it there.
-    const tram = (x, y) => {
+    // hide a bird that stood close to it there. The higher the bird, the less it hides; but on the wing a bird is wider.
+    const tram = (x, y, z = 0) => {
       const [q, side] = onTrack(x, y),
         s = sAt(q),
-        front = car.off > 0 ? IN - car.off * V : car.d,
+        front = car.off > 0 ? FAR - car.off * V : car.d,
+        ahead = s - front,
+        v = car.off > 0 ? V : car.v,
+        // it picks up speed on the way: 44 a second, until it is at its usual pace
+        run = (V * V - v * v) / 88,
         n = Math.hypot(1, fyd(q))
       return {
-        ahead: s - front,
+        ahead,
+        due: ahead < 0 || v < 4 ? ahead / 60 : ahead < run ? (Math.sqrt(v * v + 88 * ahead) - v) / 44 : (V - v) / 44 + (ahead - run) / V,
         past: car.off <= 0 && s < car.d - LEN - 24,
         side,
-        v: car.off > 0 ? V : car.v,
-        wide: HW,
-        // south of the track the body swings out on the bend, up to 14 more at the right edge
-        berth: HW + (side < 0 ? 14 + (CC[1] - y) * 0.09 : 20 + clamp((x - 240) * 0.07, 0, 16)),
+        v,
+        // the body swings out on the bends: north of the track on the left, south of it on the right, up to 14 at the edges
+        berth:
+          HW + Math.min(8, z * 0.4) + clamp((x - 240) * Math.sign(side) * 0.07, 0, 16) + (side < 0 ? 14 + (CC[1] - y) * 0.09 * Math.max(0, 1 - z / Z2) : 20),
         n: [-fyd(q) / n, 1 / n],
-        at: car.off > 0 ? [-60, fy(-60)] : at(car.d),
+        at: at(car.off > 0 ? IN : Math.max(IN, car.d)),
       }
+    }
+    /**
+     * Must a bird at (x, y, z) be drawn after the streetcar? Only if the two may touch in the picture, and the bird is above the roof or
+     * on the viewer's side of the wall. The line of sight leans, so what counts is where it runs between the roof and the road.
+     */
+    const before = (x, y, z) => {
+      const k = (Z2 - z) / (CC[2] - z),
+        low = -z / (CC[2] - z),
+        wing = 26
+      let near = false
+      for (const m of M) {
+        if (!m.seen) continue
+        const [lx, ly] = local(m, x, y),
+          [ex, ey] = local(m, CC[0], CC[1]),
+          x1 = lx + (ex - lx) * k,
+          x2 = lx + (ex - lx) * low,
+          y1 = ly + (ey - ly) * k,
+          y2 = ly + (ey - ly) * low,
+          long = m.hl + GAP / 2
+        if (Math.min(x1, x2) > long + wing || Math.max(x1, x2) < -long - wing || Math.min(y1, y2) > HW + wing || Math.max(y1, y2) < -HW - wing) continue
+        if (z < Z2 && !(ly * ey > 0 && Math.abs(ly) >= HW) && !(lx * ex > 0 && Math.abs(lx) >= long && Math.abs(ex) > long)) return false
+        near = true
+      }
+      return near
     }
     const gap = (x, y) => {
       let best = [1e9, 1, 0]
@@ -943,6 +1026,7 @@ export const KING_STREET = {
       glow: spill,
       asleep: () => n > 0.35,
       tram,
+      before,
       gap,
       raccoon() {
         measure()
@@ -950,22 +1034,74 @@ export const KING_STREET = {
           c = coon.proj(coon.rig.ix.chest.at),
           keep = [{ x: c[0], y: c[1], r: (coon.show ? 46 : 38) * BIG }]
         if (cur) keep.push({ x: cur.p[0], y: cur.p[1], r: 30 * BIG })
-        return { x: g.x, y: g.y, vx: Math.cos(g.a) * g.v, vy: Math.sin(g.a) * g.v, busy: MEAL.includes(coon.st), keep }
+        // about to turn on its haunches, to sit up with what it has
+        const swing = coon.st === 'lift' && coon.hip ? { x: coon.hip[0], y: coon.hip[1], a: coon.hip[2], to: coon.face, r: coon.L + 16 } : null
+        return {
+          x: g.x,
+          y: g.y,
+          vx: Math.cos(g.a) * g.v,
+          vy: Math.sin(g.a) * g.v,
+          busy: MEAL.includes(coon.st),
+          keep,
+          to: cur && !coon.wait ? cur : null,
+          swing,
+        }
       },
       meal() {
         if (coon.cur && !coon.wait) return { x: coon.cur.p[0], y: coon.cur.p[1], r: 40 * BIG }
         const f = coon.food.find((f) => f.down && gap(f.p[0], f.p[1])[0] > 50)
         return f ? { x: f.p[0], y: f.p[1], r: 12 } : null
       },
-      /** Crumbs, and any food the raccoon hasn't got to. */
-      crumbs() {
-        const o = coon.litter.slice()
+      crumbs: () => coon.litter,
+      /** Whole pieces lying on the road: `free` until the raccoon comes for them. */
+      pieces() {
+        const o = []
         for (const f of coon.food)
-          if (f.down && (f !== coon.cur || coon.wait)) o.push(Object.assign((f.bait ??= { s: 0.5, r: f.e.half[1] * 0.8, food: f }), { x: f.p[0], y: f.p[1] }))
+          if (f.down && f !== coon.held) {
+            // and the last of a piece it is waiting to reach stays where it is
+            lie(f).free = f !== coon.cur || (coon.wait && f.bite < 3)
+            o.push(f.bait)
+          }
         return o
       },
+      /** Slide a piece over the road, and turn it. */
+      shove(c, dx, dy, turn) {
+        const f = c.food
+        f.p = [clamp(f.p[0] + dx, 24, W - 24), clamp(f.p[1] + dy, 20, H - 20), f.p[2]]
+        f.R = M3.mul(M3.euler(turn), f.R)
+        lie(f)
+      },
+      /** A peck at a piece where its edge is (x, y): crumbs, and after enough of them it is ready to come apart. The last of it wears away. */
+      peck(c, x, y) {
+        const f = c.food
+        coon.spill([x, y, c.z], f.i, coon.litter.length < 60 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0, 26)
+        f.pecked = (f.pecked || 0) + 1
+        if (f.bite > 2) {
+          const was = [c.x, c.y]
+          f.left = Math.max(0.5, 1 - f.pecked / 30)
+          lie(f)
+          this.shove(c, was[0] - c.x, was[1] - c.y, 0)
+        }
+        c.loose = f.pecked >= 15
+      },
+      /** The end comes off a piece: a bit for one bird to carry. After the third, that bit is all there was. */
+      tear(c) {
+        const f = c.food,
+          whole = f.bite > 2
+        coon.spill([c.x + c.ca * c.hx, c.y + c.sa * c.hx, c.z], f.i, 4, 24)
+        if (whole) coon.food.splice(coon.food.indexOf(f), 1)
+        else f.bite++
+        f.pecked = 0
+        c.loose = false
+        lie(f)
+        return coon.bit(f.i)
+      },
+      /** A bit goes to crumbs. */
+      crumble: (b, n) => coon.spill(b.at, b.i, n, 22),
+      /** Food to draw with the birds: all but what the raccoon holds. */
+      loose: () => coon.food.filter((f) => f !== coon.held),
+      item: (f) => coon.item(f),
       eat(c) {
-        if (c.food) return coon.spill([c.x, c.y, 2], c.food.i, coon.litter.length < 60 ? 1 : 0, 26)
         const i = coon.litter.indexOf(c)
         if (i >= 0) coon.litter.splice(i, 1)
       },
@@ -974,16 +1110,20 @@ export const KING_STREET = {
         coon.crumbs.push({ p: [c.x, c.y, 4], v: [Math.cos(a) * 34, Math.sin(a) * 34, 62], s: c.s * 0.75, c: c.c })
       },
     })
+    /** The front section as it comes into the picture. */
+    const DOOR = { ...lay(IN, ghost)[0] }
     const aim = () => {
-      const h = M[0],
+      // out of the picture the headlights come straight on, whatever the bends in the track there
+      const far = Math.max(0, IN - car.d),
+        h = far ? DOOR : M[0],
         t = M[M.length - 1]
       NT.u_win = on
-      const [x, y] = [h.x + h.c * (h.hl + 22), h.y + h.n * (h.hl + 22)]
+      const [x, y] = [h.x + h.c * (h.hl + 22 - far), h.y + h.n * (h.hl + 22 - far)]
       NT.u_hb[0] = x
       NT.u_hb[1] = y
       NT.u_hd[0] = h.c
       NT.u_hd[1] = h.n
-      NT.u_hb[3] = car.off > 0 || x > W + 20 || x < -330 ? 0 : 0.72 * on
+      NT.u_hb[3] = car.off > 0 || x > W + 20 ? 0 : (0.72 + 1.1 * flash()) * on * ss(-690, -420, x)
       const tx = t.x + t.c * (t.hl + 14),
         ty = t.y + t.n * (t.hl + 14)
       NT.u_tl = tx > -90 && tx < W + 90 && !car.off ? [tx, ty, (0.1 + 0.2 * car.brake) * on, 1] : [0, 0, 0, 0]
@@ -1031,7 +1171,7 @@ export const KING_STREET = {
             D,
             up,
             top: Z2,
-            roof: (x, y) => under(x, y, 0),
+            roof: under,
             lamp: (x, y) => pool(x, y),
             beam: (x, y) => beam(x, y) * NIGHT.head[1],
             streaks: (m, col, al) => E.mesh(m, ON, { u_mode: 1, u_col: col, u_alpha: al }),
@@ -1061,6 +1201,7 @@ export const KING_STREET = {
       coon,
       flock,
       M,
+      beam,
       hover(x, y) {
         coon.watch(x, y)
       },
@@ -1069,11 +1210,11 @@ export const KING_STREET = {
         if (!over(x, y)) flock.scare(x, y, 34)
       },
       tap(x, y) {
+        if (!car.off && over(x, y)) return clang()
         if (coon.near(x, y)) return coon.startle()
-        if (!car.off && over(x, y)) return ring()
+        if (!coon.toss(clamp(x, 26, W - 26), clamp(y, 22, H - 22), free)) return clang()
         coon.watch(x, y)
         if (flock.b.some((b) => b.st === 'walk' && Math.hypot(b.x - x, b.y - y) < 26)) flock.scare(x, y, 70, 0.6)
-        coon.toss(clamp(x, 26, W - 26), clamp(y, 22, H - 22))
       },
       /** Go to day (0) or night (1) at once, or let step() ease there. */
       dusk,
@@ -1085,23 +1226,22 @@ export const KING_STREET = {
           const to = E.dark ? 1 : 0
           if (n !== to) dusk(to > n ? Math.min(1, n + dt / 2.2) : Math.max(0, n - dt / 2.2))
         }
-        // what is in the way? the raccoon, anywhere on the rails ahead, or already stepping out
+        // what is in the way? the raccoon, if any of it is where a streetcar would be drawn, or as good as
         let stop = Infinity
-        const pts = [0, 3, 6, 9, 12, 15, 18].map((i) => onTrack(...coon.sp.p[i]))
-        const sat = coon.g.v < 3 || ['lift', 'eat', 'lick'].includes(coon.st)
-        /* sitting or standing still it takes no more room than its width */ coon.out &&= pts.some(([, d]) => Math.abs(d) < (sat ? SIT : EDGE + 14))
-        const inWay = coon.out || pts.some(([, d]) => Math.abs(d) < (sat ? SIT : UP))
+        const body = coon.shape(),
+          along = body.map(([x, y]) => sAt(onTrack(x, y)[0]))
+        margin = Math.min(...body.map(([x, y, r]) => beside(x, y)[1] - r))
+        coon.out &&= margin < NEAR + 2
+        const inWay = coon.out || margin < NEAR
         if (inWay && !car.off) {
-          const near = pts.map(([q]) => sAt(q)),
-            s = Math.min(...near) - AHEAD
-          if (Math.max(...near) > car.d - 24 * BIG) stop = s
+          const s = Math.min(...along) - AHEAD
+          if (Math.max(...along) > car.d - 24 * BIG) stop = s
           if (s > LINE - 10 && car.d < LINE + 8) stop = Math.min(stop, LINE)
         }
         if (car.off > 0) {
           car.off -= dt
-          if (car.off <= 0 && inWay && Math.min(...pts.map(([q]) => sAt(q))) - AHEAD - IN < room(V) + 24) car.off = 0.5
           if (car.off <= 0) {
-            car.d = IN
+            car.d = FAR
             car.v = V
             car.off = 0
           }
@@ -1115,29 +1255,27 @@ export const KING_STREET = {
           car.brake += ((car.v < was - 0.02 || car.v === 0 ? 1 : 0) - car.brake) * ease(dt, 9)
           car.d += car.v * dt
           car.held = car.v === 0 ? car.held + dt : 0
-          if (car.held > 4.2 && inWay && coon.st !== 'carry' && coon.st !== 'flee' && coon.st !== 'roam') {
+          if (car.held > 4.2 && car.d > IN && inWay && coon.st !== 'carry' && coon.st !== 'flee' && coon.st !== 'roam') {
             ring()
             car.held = 0
           }
-          if (inWay && coon.st === 'roam' && car.held > 3.5) {
-            if (car.held > 8) {
-              ring()
-              car.held = 0
-            } else {
-              const [q, d] = onTrack(coon.g.x, coon.g.y)
-              if (!coon.off) {
-                /* its back end is still over the edge: walk on, alongside the rails */ coon.off = true
-                coon.to = haven(clamp(q + (q > 245 ? -72 : 72), 60, 430), d < 0 ? -1 : 1)
-                coon.idle = ''
-                coon.rest = 7
-              }
-            }
-          } else if (!car.held) coon.off = false
-          if (car.d > OUT) car.off = rnd(8, 13)
+          if (car.held > 8 && car.d > IN && inWay && coon.st === 'roam') {
+            ring()
+            car.held = 0
+          }
+          if (car.d > OUT) car.off = rnd(4, 9)
+        }
+        const { x, y, v } = coon.g,
+          there = coon.st === 'roam' && !coon.idle && !coon.wait && v < 3 && Math.hypot(coon.to[0] - x, coon.to[1] - y) < 11
+        if (there && margin < NEAR + 2) {
+          // it is across, but its back end is still over the edge: walk on, alongside the rails
+          const [side] = beside(x, y)
+          coon.to = spot(x + (x < (side > 0 ? 350 : 300) ? 90 : -90), side, side > 0 ? 40 : 31)
+          coon.rest = 4.5
         }
         car.lamp = Math.max(0, car.lamp - dt)
         car.right -= dt
-        settle()
+        lay(car.d, M)
         coon.step(dt)
         {
           let l = 0
@@ -1150,6 +1288,13 @@ export const KING_STREET = {
           }
           coon.lit += (l / n.length - coon.lit) * ease(dt, 9)
         }
+        // Food on the road: the streetcar rolls over what lies between the rails, and its first wheels crush what lies on one.
+        for (const f of coon.food.slice())
+          if (f.down && f !== coon.held && !car.off && under(f.p[0], f.p[1])) {
+            const [q, d] = onTrack(f.p[0], f.p[1]),
+              past = car.d - sAt(q)
+            if (past > 110 && past < 300 && Math.abs(Math.abs(d) - 33) < 5 + f.e.half[1]) coon.crush(f)
+          }
         for (const f of coon.food) {
           f.lit += (lightAt(f.p[0], f.p[1]) - f.lit) * ease(dt, 9)
           f.glow = spill(f.p[0], f.p[1])
@@ -1169,6 +1314,7 @@ export const KING_STREET = {
       },
       over() {
         const SUN = D.sun
+        coon.S.fresh()
         sky?.low()
         coon.bits()
         flock.low()
@@ -1184,8 +1330,16 @@ export const KING_STREET = {
           E.mesh(roof(m), RF[m.kind], { u_bump: 0.75, u_spec: look.wet ? 1.2 : 0.55, u_snow: look.snow || 0 })
         }
         for (let i = M.length - 1; i > 0; i--) if (M[i].seen || M[i - 1].seen) E.mesh(bell(M[i - 1], M[i]), BL, { u_bump: 0.8, u_spec: 0.25 })
-        const lit = car.lamp > 0 && Math.sin(car.lamp * 26) > -0.2 ? 1 : 0,
+        const lit = flash(),
           pt = []
+        // it shows wherever you look: the side lamps flash along its whole length
+        if (lit)
+          for (const m of M)
+            if (m.seen)
+              for (const q of [-1, 1]) {
+                const [x, y] = wd(m, q * (m.hl - 14), m.rev ? -HW : HW, 62)
+                pt.push({ x, y, s: 30, c: [4, 1.7, 0.2, 0.08] }, { x, y, s: 13, c: [4, 1.8, 0.25, 0.5] }, { x, y, s: 5, c: [6, 4, 1.4, 1] })
+              }
         for (const m of M)
           if (cab(m) && m.seen)
             for (const q of [-0.68, -0.49, 0.49, 0.68]) {
@@ -1205,19 +1359,12 @@ export const KING_STREET = {
                     { x, y, s: 11, c: [6, 5.8, 5, 0.14 * on] },
                   )
                 pt.push({ x, y, s: 4 + 1.5 * on, c: [1.5 + 2 * on, 1.45 + 1.9 * on, 1.3 + 1.6 * on, 0.9] })
-                if (lit) pt.push({ x, y, s: 17, c: [1.6, 1.5, 1.25, 0.5] }, { x, y, s: 7, c: [2.4, 2.3, 2, 1] })
+                if (lit) pt.push({ x, y, s: 34, c: [5, 4.7, 4, 0.05] }, { x, y, s: 17, c: [3, 2.85, 2.4, 0.4] }, { x, y, s: 8, c: [5, 4.8, 4.2, 1] })
               }
             }
         E.points(pt)
       },
       top() {
-        const wire = (o) => {
-          const p = []
-          for (let x = 640; x >= -120; x -= 20) p.push(up(x, fy(x) + o, 148).slice(0, 2))
-          return p
-        }
-        line(wire(-1), 1.3, [0.03, 0.03, 0.035], 0.9)
-        line(wire(-153), 1.3, [0.03, 0.03, 0.035], 0.9)
         const m = M[2]
         if (m.seen) {
           const b1 = wd(m, -14, 0, Z2 + 4),
@@ -1233,7 +1380,15 @@ export const KING_STREET = {
           line([a, mix2(a, b), b], 2.2, [0.06, 0.06, 0.065])
           line([a2, mix2(a2, b2), b2], 2.2, [0.06, 0.06, 0.065])
         }
+        // no bird flies above the wires
         flock.high()
+        const wire = (o) => {
+          const p = []
+          for (let x = 640; x >= -120; x -= 20) p.push(up(x, fy(x) + o, 148).slice(0, 2))
+          return p
+        }
+        line(wire(-1), 1.3, [0.03, 0.03, 0.035], 0.9)
+        line(wire(-153), 1.3, [0.03, 0.03, 0.035], 0.9)
         sky?.high()
       },
     }
