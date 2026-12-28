@@ -94,7 +94,7 @@ export function createRajMcpServer(ctx: RajMcpContext): McpServer {
   const server = new McpServer(
     {
       name: MCP_SERVER_NAME,
-      title: `${RESUME.name}: AI Engineer (AI clone)`,
+      title: `${RESUME.name}: Product Engineer (AI clone)`,
       version: MCP_SERVER_VERSION,
       websiteUrl: origin,
       description: `Evaluate ${RESUME.name} for a role: public profile and resume, plus an AI clone that answers in his voice with citations.`,
@@ -217,7 +217,7 @@ export function createRajMcpServer(ctx: RajMcpContext): McpServer {
     'resume',
     RESUME_URI,
     {
-      title: `${RESUME.name}: AI Engineer resume`,
+      title: `${RESUME.name}: Product Engineer resume`,
       description: 'Raj’s full public resume in markdown. Same content as get_resume.',
       mimeType: 'text/markdown',
     },

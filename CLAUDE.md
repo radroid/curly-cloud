@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-curlycloud.dev: Raj Dholakia's interactive AI-Engineer resume, an AI clone of Raj that answers in his
+curlycloud.dev: Raj Dholakia's interactive resume, an AI clone of Raj that answers in his
 voice with citations (RAG), a terminal mode, an MCP server for visiting agents, a private studio, and an
 offline interview stack Raj uses to feed the clone. The 1984 Mac desktop lives on at `/mac`.
 

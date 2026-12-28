@@ -30,7 +30,7 @@ const personJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Person',
   name: RESUME.name,
-  jobTitle: 'AI Engineer',
+  jobTitle: 'Product Engineer',
   description: RESUME.pitch,
   email: `mailto:${RESUME.email}`,
   url: 'https://curlycloud.dev',
@@ -66,7 +66,7 @@ export default function Home(): React.ReactNode {
                   className={`w-34 max-w-none ${CARD}`}
                 />
               </Peek>
-              , an <b className={STRONG}>AI engineer</b> in{' '}
+              , a <b className={STRONG}>product engineer</b> in{' '}
               <Peek word="Toronto" lean="right">
                 {(['day', 'night'] as const).map((time) => (
                   <Image

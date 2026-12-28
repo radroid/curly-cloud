@@ -38,7 +38,7 @@ export function buildLlmsTxt(origin: string, limits: Limits): string {
     2,
   )
 
-  return `# ${RESUME.name}: AI Engineer
+  return `# ${RESUME.name}: Product Engineer
 
 > ${RESUME.name} is a ${RESUME.role}${current ? ` at ${current.company}` : ''} in ${RESUME.location}. In his words: "${RESUME.pitch}" This site is his interactive resume plus an AI clone of him that answers questions in his voice, grounded in his resume, his work notes and his own interview answers, with citations. Agents can evaluate him for a role over MCP.
 

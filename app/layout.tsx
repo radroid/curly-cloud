@@ -4,7 +4,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
 import { BOOT_SCRIPT } from '@/app/lib/motion'
 
 const baseUrl = 'https://curlycloud.dev'
-const TITLE = 'Raj Dholakia — AI Engineer'
+const TITLE = 'Raj Dholakia — Product Engineer'
 const DESCRIPTION =
   'Raj Dholakia builds LLM features that make it past the demo: MCP servers, RAG pipelines, agents, and the evals and guardrails around them. Ask his AI clone, or connect your agent over MCP.'
 
