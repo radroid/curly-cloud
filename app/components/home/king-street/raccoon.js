@@ -1267,6 +1267,8 @@ export class Coon3 {
         ...this.legs.filter((l) => !l.free || l.free < 0.5).map((l) => [l.x, l.y, l.z + 1.2, 2.6 * k]),
       ]
     S.shadow(fb, { soft: 0.1, lit, glow, balls, ao: 0.85 })
+    // the pigeons were drawn since cast(), from where they are seen
+    S.camera(S.orbit)
     S.draw(fb, this.parts, shade)
     if (this.crumbs.length)
       E.points(

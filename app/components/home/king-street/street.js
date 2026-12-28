@@ -709,13 +709,13 @@ export const KING_STREET = {
       [29, 28, 0.78, 1],
       [29, Z0, 1, 1],
     ]
-    const nose = (m) =>
+    const nose = (m, V = P) =>
       strip(
         NR.map(([o, z, v, k], i) =>
           QF.map((q) => {
             const w = taper(m, m.hl) * k,
               zz = i === 0 ? mix(Z1, Z2, hq(q)) : i === 1 ? Z1 - 2 : z
-            return P(wd(m, m.hl - bow(q) + o * Math.sqrt(Math.max(0, 1 - Math.abs(q) ** 3.4)), q * w, zz), q / 2 + 0.5, v, [m.n, -m.c])
+            return V(wd(m, m.hl - bow(q) + o * Math.sqrt(Math.max(0, 1 - Math.abs(q) ** 3.4)), q * w, zz), q / 2 + 0.5, v, [m.n, -m.c])
           }),
         ),
       )
@@ -1361,7 +1361,12 @@ export const KING_STREET = {
           E.mesh(roof(m), RF[m.kind], { u_bump: 0.75, u_spec: look.wet ? 1.2 : 0.55, u_snow: look.snow || 0 })
         }
         for (let i = M.length - 1; i > 0; i--) if (M[i].seen || M[i - 1].seen) E.mesh(bell(M[i - 1], M[i]), BL, { u_bump: 0.8, u_spec: 0.25 })
-        const skin = M.flatMap((m, i) => [...(m.seen ? [roof(m, tall)] : []), ...(i && (m.seen || M[i - 1].seen) ? [bell(M[i - 1], m, tall)] : [])])
+        const skin = M.flatMap((m, i) => [
+          ...(m.seen ? [roof(m, tall)] : []),
+          // the end that faces away from the sun is dark already
+          ...(m.seen && cab(m) && m.c * D.L[0] + m.n * D.L[1] > 0 ? [nose(m, tall)] : []),
+          ...(i && (m.seen || M[i - 1].seen) ? [bell(M[i - 1], m, tall)] : []),
+        ])
         if (skin.length) flock.roof(pile(skin), rods())
         sky?.roof()
         const lit = flash(),

@@ -706,14 +706,16 @@ describe('shadows in the sun', () => {
     const { S } = scene.coon
     const told: any = {}
     let casting: any[] = []
-    S.begin = (items: any[], _c: number[], r: number) => {
+    const begin = S.begin.bind(S)
+    S.draw1 = () => {}
+    S.begin = (items: any[], ...ball: any[]) => {
       casting = items.map((q) => q.mats)
-      S.lb = [0, 0, 0, r]
+      begin(items, ...ball)
     }
     S.shadow = (_fb: unknown, how: any) => (told.road ??= how.but)
     S.onto = (_fb: unknown, skin: Float32Array, how: any) => (told.roof = { skin, rods: how.rods, casting: S.lb[3] ? casting : [] })
     S.draw = (_fb: unknown, items: any[], others: any) => {
-      if (items === scene.coon.parts) told.coon = others
+      if (items === scene.coon.parts) Object.assign(told, { coon: others, from: S.eyeNow, wanted: S.eye })
     }
     const draw = () => {
       for (const k in told) delete told[k]
@@ -763,6 +765,50 @@ describe('shadows in the sun', () => {
     })
     expect(seen.over).toBeGreaterThan(20)
     expect(seen).toMatchObject({ noShade: 0, twice: 0 })
+  })
+
+  it('the birds do not change where the raccoon is seen from, least of all while it eats and the view leans to show its face', () => {
+    const { E, run, flock, coon, draw } = drawing()
+    const seen = { leaning: 0, wrong: 0 }
+    let i = 0
+    run(120, () => {
+      if (i++ % 600 === 0) E.sc.tap(300, 240)
+      if (coon.lean < 0.9 || !flock.b.some((b: any) => b.st !== 'gone')) return
+      const { from, wanted } = draw()
+      seen.leaning++
+      if (from.some((v: number, j: number) => Math.abs(v - wanted[j]) > 0.01)) seen.wrong++
+      return seen.leaning > 200
+    })
+    expect(seen.leaning).toBeGreaterThan(100)
+    expect(seen.wrong).toBe(0)
+  })
+
+  it('a shadow that crosses the end of the streetcar goes down its windshield, if the sun reaches it', () => {
+    const { run, M, draw } = drawing()
+    const ends = [M[0], M[M.length - 1]]
+    const seen = { sunny: 0, shady: 0 }
+    let i = 0
+    run(200, () => {
+      if (i++ % 15) return
+      for (const m of ends) {
+        // Well in the picture, with the slope below its roof in view.
+        const [x, y] = [m.x + m.c * m.hl, m.y + m.n * m.hl]
+        if (!m.seen || x < 60 || x > W - 60) continue
+        const { skin } = draw().roof
+        let low = 0
+        for (let j = 0; j < skin.length; j += 3) {
+          const z = skin[j + 2]
+          const k = 1 - z / 1000
+          const along = (240 + (skin[j] - 240) * k - x) * m.c + (430 + (skin[j + 1] - 430) * k - y) * m.n
+          if (z < 60 && along > 10 && along < 40) low++
+        }
+        const sunny = -0.45 * m.c - 0.52 * m.n > 0
+        seen[sunny ? 'sunny' : 'shady']++
+        expect(low > 0).toBe(sunny)
+      }
+    })
+    expect(seen.sunny).toBeGreaterThan(5)
+    expect(seen.shady).toBeGreaterThan(5)
   })
 
   it('the arm and its wire shade the roof whether or not there are birds', () => {
