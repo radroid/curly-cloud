@@ -3,6 +3,7 @@
  * re-embed chunks whose embedding model is stale, optionally replace a whole kind or origin, and
  * bump corpus_version. Per-source failures are reported in `errors[]`; the batch never throws for them.
  */
+import { noteSources } from '@/content/notes'
 import { resumeSources } from '@/content/resume'
 import { WORK_NOTES_ORIGIN, workNoteSources } from '@/content/work-notes'
 import { all, bumpCorpusVersion, now } from '@/lib/db'
@@ -205,7 +206,7 @@ async function reembedStale(env: IngestEnv, model: string): Promise<number> {
   return updates.length
 }
 
-/** Seed/refresh the public half of the corpus from content/ (resume, profile and work notes). */
+/** Seed/refresh the public half of the corpus from content/ (resume, profile, work notes and published notes). */
 export async function seedPublic(env: IngestEnv): Promise<IngestResult> {
-  return ingestSources(env, [...resumeSources(), ...workNoteSources()], { replaceKind: 'resume', replaceOrigin: WORK_NOTES_ORIGIN })
+  return ingestSources(env, [...resumeSources(), ...workNoteSources(), ...noteSources()], { replaceKind: 'resume', replaceOrigin: WORK_NOTES_ORIGIN })
 }

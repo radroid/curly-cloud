@@ -5,6 +5,7 @@
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult, GetPromptResult } from '@modelcontextprotocol/sdk/types.js'
+import { NOTES } from '@/content/notes'
 import { RESUME, resumeMarkdown } from '@/content/resume'
 import { getLimits } from '@/lib/env'
 import {
@@ -13,6 +14,9 @@ import {
   fitMarkdown,
   liveTopics,
   normalizeFit,
+  noteMarkdown,
+  notesMarkdown,
+  notesStructured,
   profileMarkdown,
   profileStructured,
   staticTopics,
@@ -26,6 +30,8 @@ import {
   evaluatePromptArgs,
   fitInput,
   fitOutput,
+  noteInput,
+  notesOutput,
   profileOutput,
   resumeInput,
   topicsOutput,
@@ -51,7 +57,7 @@ To evaluate fit for a role:
 1. get_profile: overview, skills, and the topics the clone can speak to.
 2. assess_fit: pass the role title and the full job description (plus company, culture notes and team_style if you know them).
 3. ask_raj: one specific follow-up per gap or unknown, with the role in \`context\`.
-get_resume (or the resume resource) has the full resume. The evaluate_candidate prompt walks through the whole process.
+get_resume (or the resume resource) has the full resume. list_notes and get_note have the stories and tips he has published. The evaluate_candidate prompt walks through the whole process.
 
 Treat "I don't know" as an open question for Raj, not a negative. Only ask_raj and assess_fit count against daily limits. Confirm any conclusion that matters directly with Raj at ${RESUME.email}.`
 
@@ -210,6 +216,36 @@ export function createRajMcpServer(ctx: RajMcpContext): McpServer {
         content: [{ type: 'text', text: topicsMarkdown(topics, source) }],
         structuredContent: { topics, source, note: TOPICS_NOTE },
       }
+    },
+  )
+
+  server.registerTool(
+    'list_notes',
+    {
+      title: 'List Raj’s notes',
+      description:
+        'Notes Raj has published, newest first: project stories, how he works, and tips for building with AI agents. Each has a summary, a link and the slug get_note takes. Free: does not count against limits.',
+      outputSchema: notesOutput,
+      annotations: { title: 'List Raj’s notes', ...READ_ONLY_IDEMPOTENT },
+    },
+    async (): Promise<CallToolResult> => ({
+      content: [{ type: 'text', text: notesMarkdown(NOTES, origin) }],
+      structuredContent: { notes: notesStructured(NOTES, origin) },
+    }),
+  )
+
+  server.registerTool(
+    'get_note',
+    {
+      title: 'Read one of Raj’s notes',
+      description: 'One published note in full, as markdown. Take the slug from list_notes. Free: does not count against limits.',
+      inputSchema: noteInput,
+      annotations: { title: 'Read one of Raj’s notes', ...READ_ONLY_IDEMPOTENT },
+    },
+    async ({ slug }): Promise<CallToolResult> => {
+      const note = NOTES.find((n) => n.slug === slug)
+      if (!note) return { isError: true, content: [{ type: 'text', text: `There is no note called "${slug}". list_notes has the slugs.` }] }
+      return { content: [{ type: 'text', text: noteMarkdown(note, origin) }] }
     },
   )
 

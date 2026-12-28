@@ -188,6 +188,9 @@ export function Footer() {
         <span className="inline-flex min-h-11 items-center">
           © {new Date().getFullYear()} {RESUME.name}
         </span>
+        <Link href="/notes" className={link}>
+          Notes
+        </Link>
         <Link href="/terminal" className={link}>
           Terminal
         </Link>

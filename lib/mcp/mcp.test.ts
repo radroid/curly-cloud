@@ -23,6 +23,9 @@ vi.mock('@/lib/env', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/env')>()),
   getAppEnv: async () => h.env,
 }))
+vi.mock('@/content/notes.json', () => ({
+  default: [{ slug: 'one-lock', title: 'One lock for every agent', kind: 'story', date: '2026-12-20', summary: 'Why my agents queue.', body: 'They ran the machine out of memory.' }],
+}))
 vi.mock('@/lib/rag', () => ({ answer: h.answer, assessFit: h.assessFit, listTopics: h.listTopics }))
 
 import { DELETE, GET, OPTIONS, POST } from '@/app/api/mcp/route'
@@ -188,16 +191,16 @@ describe('MCP over JSON-RPC', () => {
     expect(res.status).toBe(202)
   })
 
-  it('lists five read-only tools with schemas and annotations', async () => {
+  it('lists seven read-only tools with schemas and annotations', async () => {
     const { body } = await rpc('tools/list')
     const tools = body.result.tools as any[]
-    expect(tools.map((t) => t.name).sort()).toEqual(['ask_raj', 'assess_fit', 'get_profile', 'get_resume', 'list_topics'])
+    expect(tools.map((t) => t.name).sort()).toEqual(['ask_raj', 'assess_fit', 'get_note', 'get_profile', 'get_resume', 'list_notes', 'list_topics'])
     for (const t of tools) {
       expect(t.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false })
       expect(t.description.length).toBeGreaterThan(40)
     }
     const byName = Object.fromEntries(tools.map((t) => [t.name, t]))
-    for (const name of ['get_profile', 'get_resume', 'list_topics']) expect(byName[name].annotations.idempotentHint).toBe(true)
+    for (const name of ['get_profile', 'get_resume', 'list_topics', 'list_notes', 'get_note']) expect(byName[name].annotations.idempotentHint).toBe(true)
     expect(byName.ask_raj.inputSchema.properties.question.maxLength).toBe(1000)
     expect(byName.ask_raj.inputSchema.properties.context.maxLength).toBe(2000)
     expect(byName.ask_raj.inputSchema.required).toEqual(['question'])
@@ -287,6 +290,18 @@ describe('free tools', () => {
     expect(r.structuredContent.topics).toHaveLength(2)
     expect(r.structuredContent.note).toMatch(/work well/)
     expect(text(r)).toContain('Principles & values')
+  })
+
+  it('list_notes gives the slug that get_note reads in full', async () => {
+    const list = await callTool('list_notes')
+    expect(list.structuredContent.notes).toEqual([
+      { slug: 'one-lock', title: 'One lock for every agent', kind: 'story', date: '2026-12-20', summary: 'Why my agents queue.', url: 'https://curlycloud.dev/notes/one-lock' },
+    ])
+    const note = await callTool('get_note', { slug: 'one-lock' })
+    expect(note.content[0].text).toContain('They ran the machine out of memory.')
+    const missing = await callTool('get_note', { slug: 'nope' })
+    expect(missing.isError).toBe(true)
+    expect(missing.content[0].text).toContain('list_notes')
   })
 
   it('list_topics falls back to the static list when the corpus is empty', async () => {
@@ -598,7 +613,7 @@ describe('SDK Client compatibility', () => {
     expect(client.getInstructions()).toContain('AI clone')
 
     const { tools } = await client.listTools()
-    expect(tools).toHaveLength(5)
+    expect(tools).toHaveLength(7)
 
     const profile = await client.callTool({ name: 'get_profile', arguments: {} })
     expect((profile.structuredContent as any).name).toBe('Raj Dholakia')
@@ -650,9 +665,10 @@ describe('/llms.txt', () => {
     expect(body).toContain('--header "Authorization: Bearer rc_YOUR_KEY"')
     expect(body).toContain('"mcpServers"')
     expect(body).toContain('"method":"initialize"')
-    for (const tool of ['get_profile', 'get_resume', 'list_topics', 'ask_raj', 'assess_fit', 'evaluate_candidate', RESUME_URI]) {
+    for (const tool of ['get_profile', 'get_resume', 'list_topics', 'list_notes', 'get_note', 'ask_raj', 'assess_fit', 'evaluate_candidate', RESUME_URI]) {
       expect(body).toContain(tool)
     }
+    expect(body).toContain('- [One lock for every agent](https://curlycloud.dev/notes/one-lock): Why my agents queue. (Story, 2026-12-20)')
     expect(body).toContain('AI clone')
     expect(body).toContain('Anonymous: 40 ask_raj/assess_fit calls per day')
     expect(body).toContain('raj9dholakia@gmail.com')

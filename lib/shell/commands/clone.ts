@@ -364,7 +364,7 @@ const mcp: CommandDef = {
     outln(ctx, strong("Raj's MCP server"), dim(': let your agent talk to the clone.'))
     outln(ctx)
     outln(ctx, dim('Endpoint'.padEnd(w)), url(endpoint, endpoint), dim('  (Streamable HTTP)'))
-    outln(ctx, dim('Tools'.padEnd(w)), 'ask_raj, assess_fit, get_profile, get_resume, list_topics')
+    outln(ctx, dim('Tools'.padEnd(w)), 'ask_raj, assess_fit, get_profile, get_resume, list_topics, list_notes, get_note')
     outln(ctx, dim('Resource'.padEnd(w)), 'resume://raj-dholakia/ai-engineer')
     outln(ctx, dim('Prompt'.padEnd(w)), 'evaluate_candidate')
     outln(ctx, dim('For agents'.padEnd(w)), url(`${origin}/llms.txt`, `${origin}/llms.txt`))
