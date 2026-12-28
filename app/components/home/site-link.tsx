@@ -20,7 +20,7 @@ export function SiteLink({ word, href, name = word, picture }: SiteLinkProps): R
           <b className="font-medium">{name}</b>
           <span>
             {new URL(href, 'https://curlycloud.dev').hostname.replace('www.', '')}
-            {!href.startsWith('/') && <span aria-hidden> ↗</span>}
+            <span aria-hidden> ↗</span>
           </span>
         </span>
       </span>

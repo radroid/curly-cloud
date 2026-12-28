@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
 import { PRESS } from './styles'
 
@@ -9,7 +8,7 @@ const EDGE = 16
 
 interface PeekProps {
   word: string
-  /** Makes the word and its card one link. A first tap lifts the card, and the next one follows the link. */
+  /** Makes the word and its card one link, in a new tab. A first tap lifts the card, and the next one follows the link. */
   href?: string
   /** The way the card tilts. */
   lean?: 'left' | 'right'
@@ -124,14 +123,10 @@ export function Peek({ word, href, lean = 'left', children }: PeekProps): React.
           </button>
           {lifted}
         </>
-      ) : href.startsWith('/') ? (
-        <Link href={href} {...link}>
-          {word}
-          {lifted}
-        </Link>
       ) : (
         <a href={href} target="_blank" rel="noopener" {...link}>
           {word}
+          <span className="sr-only"> (opens in a new tab)</span>
           {lifted}
         </a>
       )}
