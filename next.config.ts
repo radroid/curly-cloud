@@ -29,6 +29,10 @@ const nextConfig: NextConfig = {
         : []),
     ]
   },
+  // The old CV was a public file; links to it already sent out land on the current resume.
+  async redirects() {
+    return [{ source: '/cv/:path*', destination: '/resume', permanent: true }]
+  },
   // Agents expect the MCP endpoint at /mcp.
   async rewrites() {
     return [{ source: '/mcp', destination: '/api/mcp' }]

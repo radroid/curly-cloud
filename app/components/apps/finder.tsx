@@ -15,7 +15,7 @@ import {
 type FileEntry = {
   kind: 'file'
   label: string
-  path: string   // public-relative, e.g. /cv/Raj_Dholakia_Resume_FullStack.pdf
+  path: string   // public-relative, e.g. /StartupMacI.wav
   ext: string
 }
 
@@ -86,7 +86,6 @@ function FileThumbnail({ entry, size = 36 }: { entry: FileEntry; size?: number }
 // ─── File system tree ────────────────────────────────────────────────────────
 
 const FILE_TREE: FSEntry[] = [
-  { kind: 'file', label: 'Resume', path: '/cv/Raj_Dholakia_Resume_FullStack.pdf', ext: '.pdf' },
   {
     kind: 'folder', label: 'Assets', id: 'assets',
     children: [
