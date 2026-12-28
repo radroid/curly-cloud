@@ -24,7 +24,7 @@ export interface CallerContext {
 
 export type ToolErrorCode = 'rate_limited' | 'fit_limited' | 'budget_exceeded' | 'unavailable' | 'bad_request'
 
-const FREE_TOOLS = 'get_profile, get_resume, list_topics and the resume resource still work and do not count against limits'
+const FREE_TOOLS = 'get_profile, get_resume, list_topics, list_notes, get_note and the resume resource still work and do not count against limits'
 
 export function toolError(code: ToolErrorCode, text: string, extra: Record<string, unknown> = {}): CallToolResult {
   return {

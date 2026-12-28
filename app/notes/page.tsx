@@ -35,7 +35,7 @@ export default function NotesPage() {
       ) : (
         <p className="mt-12 border-t border-rule pt-7 text-muted">
           Nothing published yet. Until then,{' '}
-          <Link href="/#ask" className="font-medium text-forest underline underline-offset-4">
+          <Link href="/resume#ask" className="font-medium text-forest underline underline-offset-4">
             ask my AI clone
           </Link>{' '}
           about my work.

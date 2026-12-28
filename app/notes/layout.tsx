@@ -1,7 +1,7 @@
 import { Anton } from 'next/font/google'
 import Link from 'next/link'
 
-// Same display face as the home page, loaded per section so /terminal and /mac don't fetch it.
+// The resume's display face, loaded per section so the other pages don't fetch it.
 const anton = Anton({ subsets: ['latin'], weight: '400', variable: '--font-anton', display: 'swap' })
 
 const link = 'inline-flex min-h-11 items-center underline decoration-current/45 decoration-1 underline-offset-4 transition-colors hover:text-ink hover:decoration-current'
@@ -24,10 +24,10 @@ export default function NotesLayout({ children }: { children: React.ReactNode })
       </main>
       <footer className="px-gutter text-sm text-muted print:hidden">
         <div className="mx-auto mt-20 flex max-w-3xl flex-wrap gap-x-5 border-t border-rule py-4">
-          <Link href="/" className={link}>
+          <Link href="/resume" className={link}>
             Resume
           </Link>
-          <Link href="/#ask" className={link}>
+          <Link href="/resume#ask" className={link}>
             Ask my AI clone
           </Link>
           <a href="/notes/feed.xml" className={link}>

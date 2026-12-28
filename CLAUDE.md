@@ -41,7 +41,7 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 
 ## Layout
 
-- `app/` — routes. `page.tsx` is the front door (the raccoon scene, who Raj is, what's live), `resume/` the interactive resume, `terminal/`, `studio/`, `mac/`, `api/` (chat, fit, mcp, admin, auth).
+- `app/` — routes. `page.tsx` is the front door (the raccoon scene, who Raj is, what's live), `resume/` the interactive resume, `notes/` Raj's posts, `terminal/`, `studio/`, `mac/`, `api/` (chat, fit, mcp, admin, auth).
 - `app/components/home/` — the front door's scene. `king-street.tsx` is the component; `king-street/` is the WebGL engine and everything that moves, in plain JavaScript with no libraries. `scripts/king-street/` makes its models and still pictures. `lib/street.ts` picks the look (clear, fall, rain, snow) from Toronto's date and weather; `/?look=rain` shows one.
 - `app/components/site/` — one file per section of `/resume` (`profile`, `numbers`, `work`, `builds`, …), plus `site-context.tsx` (citations, skill filter, the Ask panel) and the chrome (`top-bar`, `dock`, `footer-bar`). `match/` is the "How well do we match?" flow that opens `/resume`; the score itself is `lib/match/score.ts`.
 - `lib/` — server and shared modules: `rag/`, `llm/`, `mcp/`, `auth/`, `security/`, `db/`, `shell/`, `client/`.
@@ -87,7 +87,7 @@ isolated end-to-end check use `bun run preview` on another port, and stop it whe
 - **Every number on `/resume` comes from `content/resume.ts`.** The stats, numbers, work, builds and community tests fail if a figure on screen isn't in the resume. Change the resume (with Raj's approval), not the component.
 - **Print.** `beforeprint` opens every `<details>`. Browsers drop background colours, so a dark block needs `print:bg-transparent print:text-ink` (or `print-color-adjust: exact` for a chart).
 - **`RAJ_WAYS` and the typical roles in `content/match.ts` are Raj's own answers.** Only he changes them, and the repo is public, so nothing private goes there.
-- **Anton is loaded per page** (`app/resume/page.tsx`, `app/prompt-course/page.tsx`, on the wrapper `div`), so the other pages don't download it. `type-display` works only inside that wrapper; elsewhere `--font-anton` is unset and the text inherits the body font.
+- **Anton is loaded per page** (`app/resume/page.tsx`, `app/prompt-course/page.tsx`, `app/notes/layout.tsx`, on the wrapper `div`), so the other pages don't download it. `type-display` works only inside that wrapper; elsewhere `--font-anton` is unset and the text inherits the body font.
 - **Keep heavy client code behind `import()`,** in an effect and with a `typeof window` guard, as `king-street.tsx` does: the guard is what keeps the engine out of the Worker bundle.
 - **Old links to `/#…` must keep working.** The resume was at `/`, and citations, agents' answers and bookmarks still point at its lines. `BOOT_SCRIPT` forwards them to `/resume`, so an id on the front door must not reuse one of those names.
 - **The streetcar must never touch the raccoon.** How they keep clear is spread over `street.js`, `raccoon.js` and `pigeons.js`; `street.test.ts` plays the scene without drawing it, so run it after any change to how something moves. A change to how the street looks needs new still pictures (`scripts/king-street/posters.mjs`).
