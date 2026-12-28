@@ -1,0 +1,18 @@
+[
+  {
+    "slug": "make-the-last-message-enough",
+    "title": "Make your agent’s last message the only one you need to read",
+    "kind": "tip",
+    "date": "2026-12-27",
+    "summary": "I used to read everything my agents wrote. Two lines in their instructions mean I now read one message, usually on my phone.",
+    "body": "I used to read every message my coding agents sent. With one agent that works. With several running at once, reading becomes the job.\n\nSo I put this in the instructions every agent loads:\n\n```\nLead with the outcome in plain words and keep it short.\nEnd with at most three yes/no questions, each with your recommendation.\n```\n\nNow I can open a finished chat on my phone, read the top, answer “yes, yes, no”, and move on.\n\nEach part does something:\n\n- **Outcome first** means I know if it worked before I know how.\n- **At most three questions** makes the agent settle the small things itself.\n- **Yes or no, with a recommendation** makes it do the thinking before it asks. I only have to agree or push back.\n\nIn Claude Code, put it in `~/.claude/CLAUDE.md` and it applies to every project. Most other agents read an `AGENTS.md` in the repo."
+  },
+  {
+    "slug": "one-lock-for-every-agent",
+    "title": "My agents kept running my Mac out of memory, so now they queue",
+    "kind": "story",
+    "date": "2026-12-27",
+    "summary": "Several AI agents share one 16 GB Mac mini. Cleaning up after them came too late, so every heavy job now waits its turn.",
+    "body": "Several AI agents work on my Mac mini at the same time, each in its own copy of a project. It has 16 GB of memory. On November 27 and 28 it ran out.\n\nSwap reached about 20 GB, my login session died, and every chat stopped. The first time it was three Android emulators that agents had started and left running. Then one chat had two dev servers at 4.5 GB each while other chats were building.\n\nNo single agent could see the problem. Each one started what its own task needed, and none of them was looking at the whole machine.\n\n## Cleaning up was too late\n\nFirst came a watcher and a cleanup agent. They only act once memory is already short, and I kept getting low-memory alerts.\n\nSo I asked for a lock instead. Builds, dev servers, simulators and browser tests now all start through one command. If there’s room, the job starts. If there isn’t, it waits in line.\n\n## Count what jobs will use, not what’s free\n\nThe obvious version checks free memory before starting a job. We rejected it for two reasons:\n\n- A dev server takes minutes to reach its full size. Several jobs that start together would all see the same free memory.\n- macOS holds on to swap long after memory is free again, so the queue could sit for hours with nothing wrong.\n\nInstead, each kind of job has a fixed size, taken from what it was seen to use on this machine. macOS and the agents themselves need about 10 of the 16 GB, so all the heavy work shares a budget of 6 GB.\n\n## Test the rule on old commands first\n\nBefore trusting it, we replayed four days of commands my agents had really run. A rule that also covered unit tests would have queued 126 of 2,453 commands, and 115 of those were quick test runs that had never caused trouble.\n\nWithout unit tests it was 16 of 2,503. A queue that rarely makes anyone wait is one I can leave on.\n\n## What I’d reuse\n\n- Put the limit where work starts. A cleanup job is always behind.\n- Budget by known sizes when the live reading lags.\n- Replay a new rule against real history before you switch it on."
+  }
+]

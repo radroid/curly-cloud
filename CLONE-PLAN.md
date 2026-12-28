@@ -106,7 +106,7 @@ Admin routes: `seed`, `ingest`, `sources` (list/get/patch/delete), `notes`, `log
 
 ### 4.4 MCP tools
 `ask_raj(question)`, `assess_fit(role_title, job_description, company?, culture_notes?, team_style?)`,
-`get_profile()`, `get_resume(format)`, `list_topics()`. Resource `resume://raj-dholakia/ai-engineer`.
+`get_profile()`, `get_resume(format)`, `list_topics()`, `list_notes()`, `get_note(slug)`. Resource `resume://raj-dholakia/ai-engineer`.
 Prompt `evaluate_candidate`. Server `instructions` explain that answers come from Raj's own words,
 are AI-generated, and cite sources.
 
@@ -154,7 +154,7 @@ Hooks live in `app/lib/` (`motion.ts` holds the motion tiers and the inline head
 
 | Route | Body → Response |
 |-------|-----------------|
-| `POST /api/admin/seed` | — → `IngestResult` (resume and `content/work-notes.json`; both replace what an earlier seed loaded) |
+| `POST /api/admin/seed` | — → `IngestResult` (resume, `content/work-notes.json` and `content/notes.json`; each replaces what an earlier seed loaded) |
 | `POST /api/admin/ingest` | `{ sources: SourceInput[], replaceKind?: SourceKind }` → `IngestResult` (max 500 sources per call) |
 | `POST /api/admin/import` | a `raj-clone-answers` v1 export (from the interview stack) → `{ result: IngestResult, answers: number }`; mapping lives in `lib/interview` |
 | `GET /api/admin/persona` | → `{ text, updatedAt } \| null` |

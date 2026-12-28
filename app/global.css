@@ -104,7 +104,7 @@
   }
 }
 
-/* Anton is loaded per page (app/resume/page.tsx, app/prompt-course/page.tsx), so this resolves per element. */
+/* Anton is loaded per page (app/resume/page.tsx, app/prompt-course/page.tsx, app/notes/layout.tsx), so this resolves per element. */
 @theme inline {
   --font-display: var(--font-anton), Impact, 'Arial Narrow', sans-serif;
 }

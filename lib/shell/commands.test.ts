@@ -358,6 +358,6 @@ describe("Raj's commands", () => {
     expect(r.out).toContain('https://example.dev/mcp')
     expect(r.out).toContain('https://example.dev/llms.txt')
     expect(r.out).toMatch(/claude mcp add --transport http raj https:\/\/example\.dev\/mcp/)
-    expect(r.out).toMatch(/ask_raj, assess_fit, get_profile, get_resume, list_topics/)
+    expect(r.out).toMatch(/ask_raj, assess_fit, get_profile, get_resume, list_topics, list_notes, get_note/)
   })
 })

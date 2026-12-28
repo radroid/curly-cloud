@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { resumeSources } from '@/content/resume'
 import { workNoteSources } from '@/content/work-notes'
 import { getCorpusVersion } from '@/lib/db'
@@ -7,6 +7,10 @@ import { IngestLimitError } from '@/lib/rag/ingest'
 import { denseLoadCount } from '@/lib/rag/retrieve'
 import { createTestEnv, FAKE_PRIVATE, withVars } from '@/lib/rag/testing'
 import type { SourceInput } from '@/lib/rag/types'
+
+vi.mock('@/content/notes.json', () => ({
+  default: [{ slug: 'one-lock', title: 'One lock for every agent', kind: 'story', date: '2026-12-20', summary: 'Why my agents queue.', body: 'They ran out of memory.' }],
+}))
 
 const count = async (env: ReturnType<typeof createTestEnv>, sql: string): Promise<number> =>
   Number(((await env.DB.prepare(sql).first()) as { n: number }).n)
@@ -43,7 +47,8 @@ describe('ingestSources', () => {
     const env = createTestEnv()
     const seeded = await seedPublicSources(env)
     const n = resumeSources().length
-    expect(seeded.upserted).toBe(n + workNoteSources().length)
+    expect(seeded.upserted).toBe(n + workNoteSources().length + 1)
+    expect(await getSource(env, 'note:post:one-lock')).toMatchObject({ kind: 'note', visibility: 'public', topic: 'stories' })
     const trimmed = resumeSources().filter((s) => s.id !== 'resume:exp:eddy:tracker')
     const res = await ingestSources(env, trimmed, { replaceKind: 'resume' })
     expect(res.deleted).toBe(1)
@@ -132,7 +137,7 @@ describe('source listing and stats', () => {
     await ingestSources(env, FAKE_PRIVATE)
     const all = await listSources(env, { limit: 5 })
     expect(all.items).toHaveLength(5)
-    expect(all.total).toBe(resumeSources().length + workNoteSources().length + 2)
+    expect(all.total).toBe(resumeSources().length + workNoteSources().length + 1 + 2)
     const interviews = await listSources(env, { kind: 'interview' })
     expect(interviews.items.map((s) => s.id).sort()).toEqual(FAKE_PRIVATE.map((s) => s.id).sort())
     expect(interviews.items[0].chunkCount).toBe(1)
@@ -147,7 +152,7 @@ describe('source listing and stats', () => {
     expect(JSON.stringify(topics)).not.toMatch(/bisect/)
 
     const stats = await corpusStats(env)
-    expect(stats.sources).toMatchObject({ interview: 2, profile: 1, note: workNoteSources().length })
+    expect(stats.sources).toMatchObject({ interview: 2, profile: 1, note: workNoteSources().length + 1 })
     expect(stats.chunks).toBe(stats.embedded)
     expect(stats.persona).toEqual({ updatedAt: null, chars: 0 })
   })

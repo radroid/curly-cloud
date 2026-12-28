@@ -3,6 +3,7 @@
  * the model reading it. Private source text is stripped here as a second line of defence; lib/rag
  * already returns `snippet: null` for private sources.
  */
+import { NOTE_KINDS, type Note } from '@/content/notes'
 import { RESUME, type ResumeData } from '@/content/resume'
 import { TOPICS, topicLabel } from '@/content/topics'
 import type { Answer, CitationSource, FitAssessment, FitDimension, FitRequirement, TopicSummary } from '@/lib/rag/types'
@@ -49,6 +50,30 @@ export function sourceLine(s: McpSource): string {
 function sourcesBlock(sources: McpSource[]): string[] {
   if (sources.length === 0) return ['Sources: none. The clone found nothing relevant in its knowledge base.']
   return ['Sources:', ...sources.map(sourceLine)]
+}
+
+// ── notes ────────────────────────────────────────────────────────────────────
+
+export interface NoteListItem {
+  slug: string
+  title: string
+  kind: string
+  date: string
+  summary: string
+  url: string
+}
+
+export function notesStructured(notes: Note[], origin: string): NoteListItem[] {
+  return notes.map((n) => ({ slug: n.slug, title: n.title, kind: n.kind, date: n.date, summary: n.summary, url: `${origin}/notes/${n.slug}` }))
+}
+
+export function notesMarkdown(notes: Note[], origin: string): string {
+  if (!notes.length) return 'Raj hasn’t published any notes yet. ask_raj can answer questions about his work.'
+  return notes.map((n) => `- ${n.title} (${NOTE_KINDS[n.kind].label}, ${n.date}) [${n.slug}]\n  ${n.summary}\n  ${origin}/notes/${n.slug}`).join('\n')
+}
+
+export function noteMarkdown(n: Note, origin: string): string {
+  return `# ${n.title}\n\n${NOTE_KINDS[n.kind].label} by ${RESUME.name}, ${n.date}. ${origin}/notes/${n.slug}\n\n${n.summary}\n\n${n.body}`
 }
 
 // ── ask_raj ──────────────────────────────────────────────────────────────────
