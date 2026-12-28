@@ -1,7 +1,7 @@
 import type { SourceInput } from '@/lib/rag/types'
 
 /**
- * Raj's public AI Engineer resume, structured. This is the single source for the website,
+ * Raj's public resume, structured. This is the single source for the website,
  * the terminal's filesystem, GET /api/profile, the MCP `get_resume` tool, and the public
  * half of the clone's knowledge base (see `resumeSources`). Everything here is public.
  */
@@ -178,7 +178,7 @@ export const RESUME: ResumeData = {
         },
         {
           id: 'imap-mcp',
-          text: "Prototyped an MCP server over a client's self-hosted IMAP mail. Showed that acceptable latency needed a local index plus a response cache and estimated the cost to build and run it.",
+          text: 'Prototyped an MCP server over self-hosted IMAP mail with a friend. Showed that acceptable latency needed a local index plus a response cache and estimated the cost to build and run it.',
           tags: ['mcp', 'product'],
         },
         {

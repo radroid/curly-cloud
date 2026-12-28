@@ -6,7 +6,7 @@ import { SectionHeading } from './resume'
 
 const TOOLS: { name: string; args: string; does: string }[] = [
   { name: 'ask_raj', args: 'question, context?', does: 'Ask anything. First-person answer with cited sources.' },
-  { name: 'assess_fit', args: 'role_title, job_description, company?, culture_notes?', does: 'Structured technical + culture fit, with evidence and open questions.' },
+  { name: 'assess_fit', args: 'role_title, job_description, company?, culture_notes?, team_style?', does: 'A match percentage with each requirement judged, technical + culture fit, evidence and open questions.' },
   { name: 'get_profile', args: '', does: 'Who I am, skills, links, and the topics the clone can speak to.' },
   { name: 'get_resume', args: 'format', does: 'The full resume as Markdown or JSON.' },
   { name: 'list_topics', args: '', does: 'What the clone knows about, with coverage counts.' },
@@ -19,7 +19,7 @@ const PICK = 'Pick a tool to see what it does.'
 type Tab = 'claude-code' | 'claude-ai' | 'json' | 'curl'
 
 /** C13. The MCP endpoint, setup snippets as tabs, and the tools as chips. */
-export function AgentsSection() {
+export function AgentsSection({ index = 4 }: { index?: number }) {
   const [origin, setOrigin] = useState('https://curlycloud.dev')
   const [tab, setTab] = useState<Tab>('claude-code')
   const [tool, setTool] = useState<string | null>(null)
@@ -69,7 +69,7 @@ export function AgentsSection() {
 
   return (
     <section id="agents" aria-labelledby="agents-title" className="scroll-mt-16 pt-14 sm:pt-24">
-      <SectionHeading id="agents-title" index={4} title="Agents" />
+      <SectionHeading id="agents-title" index={index} title="Agents" />
       <p className="mb-8 max-w-[54ch] text-[17px] leading-relaxed text-muted">
         Point your screening agent here. It can interview my clone, pull my resume and run a fit check over MCP.
       </p>

@@ -18,7 +18,7 @@ function truncate(text: string, max: number): string {
 }
 
 function sourceHref(s: CitationSource | undefined): string | null {
-  return s && s.visibility === 'public' && s.anchor ? `/#${s.anchor}` : null
+  return s && s.visibility === 'public' && s.anchor ? `/resume#${s.anchor}` : null
 }
 
 function citeSegment(n: number, sources: CitationSource[]): Segment {
@@ -215,6 +215,11 @@ export function renderFit(ctx: CommandContext, f: FitAssessment): void {
   outln(ctx)
   outln(ctx, strong('Overall'.padEnd(10)), hi(dots(f.overall.score)), dim(`  ${f.overall.score}/5  `), seg(f.overall.verdict, verdictStyle(f.overall.verdict)))
   outln(ctx, '  ', f.overall.summary)
+  if (f.match?.overall != null) {
+    const { overall, could } = f.match
+    const more = could != null && could > overall ? dim(`  up to ${could}% if the unknowns check out`) : ''
+    outln(ctx, strong('Match'.padEnd(10)), hi(`${overall}%`), more)
+  }
   renderDimension(ctx, 'Technical', f.technical)
   renderDimension(ctx, 'Culture', f.culture)
   if (f.questionsForRaj?.length) {

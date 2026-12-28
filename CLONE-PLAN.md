@@ -9,7 +9,7 @@
 
 | # | Deliverable | Where |
 |---|-------------|-------|
-| D1 | Interactive resume website (human view) with the clone embedded | `/` |
+| D1 | Interactive resume website (human view) with the clone embedded | `/resume` |
 | D2 | The clone: RAG over public resume + private interview answers, answers in first person, cites sources | `lib/rag`, `/api/chat` |
 | D3 | MCP server for agents: ask, profile, resume, fit assessment, topics | `/mcp` (alias of `/api/mcp`) |
 | D4 | Terminal mode (switchable from the top bar) that teaches shell commands and variables | `/terminal`, `lib/shell` |
@@ -18,6 +18,8 @@
 | D7 | Ingest pipeline + repo skill so an agent can load exported answers | `scripts/clone.ts`, `.claude/skills/ingest-answers` |
 | D8 | Evals: retrieval hit@k/MRR, answer faithfulness, refusal probes | `evals/`, `bun run clone:eval` |
 | D9 | The 1984 Mac desktop preserved at `/mac` | `app/mac` |
+| D10 | "How well do we match?": what the resume opens on | `/resume`, `lib/match`, `content/match.ts` |
+| D11 | Front door: a live scene of King Street, who Raj is, what's live | `/`, `app/components/home`, `lib/street.ts`, `content/projects.ts` |
 
 ## 2. Privacy model (non-negotiable)
 
@@ -48,7 +50,7 @@
 | Vectors | Float32 BLOBs in D1, exact cosine in the Worker, cached per isolate by `corpus_version` | Corpus is hundreds to low thousands of chunks; exact search beats ANN at this size. Vectorize is the upgrade path past ~20k chunks |
 | Embeddings | Workers AI `@cf/baai/bge-m3` (1024-d) | No extra key; probed and working |
 | Rerank | Workers AI `@cf/baai/bge-reranker-base` | Probed and working; optional stage |
-| Generation | Anthropic `claude-opus-5` when `ANTHROPIC_API_KEY` is set (server-side refusal fallbacks on); otherwise Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` | Claude for voice quality; Workers AI so everything runs with zero keys |
+| Generation | Anthropic `claude-opus-5` when `ANTHROPIC_API_KEY` is set (server-side refusal fallbacks on); otherwise Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct`, and `@cf/openai/gpt-oss-120b` for fit checks | Claude for voice quality; Workers AI so everything runs with zero keys |
 | Citations | Numbered `[n]` markers against numbered sources, validated server-side | Provider-agnostic, streams cleanly |
 | MCP | `@modelcontextprotocol/sdk` `WebStandardStreamableHTTPServerTransport`, stateless, JSON responses | Official SDK, Workers-compatible |
 | Auth (studio) | Passphrase → HMAC-signed HttpOnly cookie; `ADMIN_TOKEN` bearer for CLI | Single owner; no external IdP needed. Cloudflare Access on top in prod (CLI uses a service token) |
@@ -92,7 +94,7 @@ send it back as `sig` on that assistant turn, and assistant turns without a vali
 | Route | Auth | Purpose |
 |-------|------|---------|
 | `POST /api/chat` | public, rate limited | Clone answer stream |
-| `POST /api/fit` | public, rate limited | Role-fit assessment (JSON) |
+| `POST /api/fit` | public, rate limited | Role-fit assessment (JSON): 1–5 scores, each requirement judged against the sources, and the match percentage |
 | `GET /api/profile` | public | Public profile + resume JSON (same data as `content/resume.ts`) |
 | `POST/GET/DELETE /mcp` | anonymous or `Authorization: Bearer rc_…` | MCP |
 | `GET /llms.txt` | public | Agent-facing description + MCP instructions |
@@ -103,10 +105,20 @@ Admin routes: `seed`, `ingest`, `sources` (list/get/patch/delete), `notes`, `log
 `keys` (list/create/revoke), `persona` (get/rebuild), `stats`, `debug/retrieve`, `debug/answer`, `eval/case`.
 
 ### 4.4 MCP tools
-`ask_raj(question)`, `assess_fit(role_title, job_description, company?, culture_notes?)`,
+`ask_raj(question)`, `assess_fit(role_title, job_description, company?, culture_notes?, team_style?)`,
 `get_profile()`, `get_resume(format)`, `list_topics()`. Resource `resume://raj-dholakia/ai-engineer`.
 Prompt `evaluate_candidate`. Server `instructions` explain that answers come from Raj's own words,
 are AI-generated, and cite sources.
+
+### 4.5 The match score
+`readLines` (`lib/match/posting.ts`) picks the lines of a posting that ask for something, and which are
+optional: when the model picked them, one posting scored anywhere from 57% to 75%. The model gets the whole
+public resume plus the closest notes and answers, so "unknown" means the resume doesn't say, not that search
+missed it. It only judges each line (`direct`, `partial`, `unknown`, `gap`) and names its sources; a yes with
+no real source is counted as `unknown`. `lib/match/score.ts` turns that into a percentage, the same way for
+the website, the terminal and `assess_fit`. Culture is distance from `RAJ_WAYS` (`content/match.ts`), and is
+left out below four axes. Unknowns count as zero now and are shown as what the score could become. A repeat
+check can still move by about 10 points when a line is borderline.
 
 ## 5. Module ownership (parallel build)
 
@@ -121,7 +133,7 @@ owned by another stream; if a contract needs to change, note it in the stream's 
 | Studio | `feat/clone-studio` | `app/studio/**`, `lib/studio/**`, `app/api/auth/**`, `app/api/admin/{sources,logs,keys,stats}` |
 | Terminal | `feat/clone-terminal` | `lib/shell/**`, `app/terminal/**` |
 | Interview | `feat/clone-interview` | `interview/**`, `content/questions/**`, `lib/interview/**`, `app/api/admin/import`, `scripts/clone.ts`, `scripts/build-interview.ts`, `.claude/skills/ingest-answers/**` |
-| Website | `feat/clone-site` (lead) | `app/page.tsx`, `app/components/site/**`, integration of all streams |
+| Website | `feat/clone-site` (lead) | `app/page.tsx`, `app/components/home/**`, `app/resume/**`, `app/components/site/**`, integration of all streams |
 
 The site under `app/components/site/` was rebuilt in the visual refresh (`REDESIGN-PLAN.md`, PRs #11–#18 and
 P7). One file per section keeps later changes small:
@@ -130,12 +142,11 @@ P7). One file per section keeps later changes small:
 |------|---------|
 | `site-context.tsx` | Shared state: citations (`focusAnchor`, `data-flash`), skill filter, Ask panel requests, deep links, print |
 | `resume.tsx`, `resume-helpers.tsx` | `SectionHeading`, `Bullet`, `Lines`: one citable line per `resumeAnchor` |
-| `hero.tsx`, `cloud/*` | Curly-cloud hero: WebGL renderer (loaded with `import()`), sampler, source stars, static poster |
 | `profile.tsx`, `numbers.tsx`, `stats.ts` | Path and summary; the six numbers drawn as charts |
 | `skills.tsx`, `timeline.tsx`, `timeline-data.ts`, `work.tsx` | Skill lens, swimlane timeline, role rows, study |
 | `builds.tsx`, `community.tsx` | Build cards with diagrams; Open Invite |
-| `fit-check.tsx`, `agents-section.tsx`, `closing.tsx` | Fit check, MCP setup, how the clone answers, contact, footer |
-| `top-bar.tsx`, `dock.tsx`, `boot.tsx`, `marquee.tsx`, `footer-bar.tsx`, `ask-panel.tsx` | Chrome and the Ask panel |
+| `agents-section.tsx`, `closing.tsx` | MCP setup, how the clone answers, contact, footer |
+| `top-bar.tsx`, `dock.tsx`, `footer-bar.tsx`, `ask-panel.tsx` | Chrome and the Ask panel |
 
 Hooks live in `app/lib/` (`motion.ts` holds the motion tiers and the inline head script).
 

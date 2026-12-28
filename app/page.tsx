@@ -1,37 +1,36 @@
-import type { Viewport } from 'next'
-import { Anton } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import Image from 'next/image'
+import eccc from '@/content/cards/eccc.webp'
+import github from '@/content/cards/github.webp'
+import linkedin from '@/content/cards/linkedin.webp'
+import resume from '@/content/cards/resume.webp'
+import x from '@/content/cards/x.webp'
+import { LIVE_PROJECTS } from '@/content/projects'
 import { RESUME } from '@/content/resume'
-import { AgentsSection } from '@/app/components/site/agents-section'
-import { AskPanel } from '@/app/components/site/ask-panel'
-import { Boot } from '@/app/components/site/boot'
-import { Builds } from '@/app/components/site/builds'
-import { Contact, Footer, HowItWorks } from '@/app/components/site/closing'
-import { Community } from '@/app/components/site/community'
-import { Dock } from '@/app/components/site/dock'
-import { FitCheck } from '@/app/components/site/fit-check'
-import { FooterBar } from '@/app/components/site/footer-bar'
-import { Hero } from '@/app/components/site/hero'
-import { Marquee } from '@/app/components/site/marquee'
-import { Numbers } from '@/app/components/site/numbers'
-import { Profile } from '@/app/components/site/profile'
-import { SectionHeading } from '@/app/components/site/resume'
-import { SiteProvider } from '@/app/components/site/site-context'
-import { SkillLens } from '@/app/components/site/skills'
-import { Timeline } from '@/app/components/site/timeline'
-import { TopBar } from '@/app/components/site/top-bar'
-import { Roles, Study } from '@/app/components/site/work'
+import { KingStreet } from '@/app/components/home/king-street'
+import { Peek } from '@/app/components/home/peek'
+import { SiteLink } from '@/app/components/home/site-link'
+import { Story } from '@/app/components/home/story'
+import { CARD, EASE, STRONG } from '@/app/components/home/styles'
 
-// The display face, loaded here rather than in the root layout so /terminal and /mac don't fetch it.
-const anton = Anton({ subsets: ['latin'], weight: '400', variable: '--font-anton', display: 'swap' })
+export const metadata: Metadata = {
+  alternates: { canonical: '/', types: { 'text/plain': '/llms.txt' } },
+}
 
-// The page opens on the dark stage (hero), so mobile browser chrome matches it (--color-night).
-export const viewport: Viewport = { themeColor: '#0b2a26', colorScheme: 'light' }
+// --color-home in app/global.css, for the browser's own bars.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#fafaf8' },
+    { media: '(prefers-color-scheme: dark)', color: '#171918' },
+  ],
+  colorScheme: 'light dark',
+}
 
 const personJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Person',
   name: RESUME.name,
-  jobTitle: 'AI Engineer',
+  jobTitle: 'Product Engineer',
   description: RESUME.pitch,
   email: `mailto:${RESUME.email}`,
   url: 'https://curlycloud.dev',
@@ -41,50 +40,77 @@ const personJsonLd = {
   knowsAbout: ['Model Context Protocol', 'Retrieval-augmented generation', 'LLM evaluation', 'AI agents', 'TypeScript', 'Python'],
 }
 
-/**
- * The resume page. Component ids (C0–C19) match REDESIGN-PLAN.md §2. The hero and marquee span
- * the full width on desktop; below them the reading column sits beside the sticky Ask panel.
- */
-export default function Home() {
+function profile(label: string): string {
+  const link = RESUME.links.find((l) => l.label === label)
+  if (!link) throw new Error(`content/resume.ts has no ${label} link`)
+  return link.href
+}
+
+/** The front door: a raccoon on King Street, who Raj is, and what's live. The resume is at /resume. */
+export default function Home(): React.ReactNode {
   return (
-    <SiteProvider>
-      <div className={anton.variable}>
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">
-          Skip to content
-        </a>
-        <Boot />
-        <TopBar />
-        <main id="main" className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
-          <div className="lg:col-span-2">
-            <Hero />
-            <Marquee />
+    <div className={`home-root min-h-dvh overflow-x-clip bg-home leading-[1.65] text-home-dim ${EASE}`}>
+      <main id="main" className="mx-auto max-w-[600px] pb-18 pt-10">
+        <KingStreet />
+        <div className="mx-auto mt-6 max-w-[460px] px-6">
+          <div className="space-y-[18px]">
+            <p>Hey,</p>
+            <h1 className="text-base font-normal">
+              I’m{' '}
+              <Peek word="Raj">
+                <Image
+                  src="/raj-avatar.webp"
+                  alt="Raj, drawn: curly black hair, a beard and a big smile"
+                  width={136}
+                  height={136}
+                  className={`w-34 max-w-none ${CARD}`}
+                />
+              </Peek>
+              , a <b className={STRONG}>product engineer</b> in{' '}
+              <Peek word="Toronto" lean="right">
+                {(['day', 'night'] as const).map((time) => (
+                  <Image
+                    key={time}
+                    src={`/scene/toronto-${time}.svg`}
+                    alt="The Toronto skyline from the islands, with the CN Tower"
+                    width={176}
+                    height={128}
+                    unoptimized
+                    className={`w-46 max-w-none ${CARD} ${time === 'day' ? 'night:hidden' : 'hidden night:block'}`}
+                  />
+                ))}
+              </Peek>
+              . I build AI features that make it past the demo.
+            </h1>
+            <Story />
+            <p>
+              My <SiteLink word="resume" href="/resume" name="Resume" picture={resume} /> can tell you how well we’d match. I’m also on{' '}
+              <SiteLink word="LinkedIn" href={profile('LinkedIn')} picture={linkedin} />, <SiteLink word="GitHub" href={profile('GitHub')} picture={github} />{' '}
+              and <SiteLink word="X" href="https://x.com/curlycloud__" picture={x} />.
+            </p>
           </div>
-          <div className="@container min-w-0 px-gutter pb-24">
-            <Profile />
-            <Numbers />
-            <section id="work" aria-labelledby="work-title" className="scroll-mt-16 pt-14 sm:pt-24">
-              <SectionHeading id="work-title" index={2} title="Work" />
-              <SkillLens />
-              <Timeline />
-              <Roles />
-              <Builds />
-              <Community />
-              <Study />
-            </section>
-            <FitCheck />
-            <AgentsSection />
-            <HowItWorks />
-            <Contact />
-            <Footer />
-          </div>
-          <div id="ask" className="scroll-mt-14 lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:self-start print:hidden">
-            <AskPanel />
-          </div>
-        </main>
-        <FooterBar />
-        <Dock />
-      </div>
+          <h2 className={`mb-2.5 mt-[30px] ${STRONG}`}>Live now</h2>
+          <ul>
+            {LIVE_PROJECTS.map((p) => (
+              <li key={p.href} className={`flex flex-wrap justify-between gap-x-4 border-t border-home-rule py-[11px] text-[15px] leading-normal ${EASE}`}>
+                <SiteLink word={p.name} href={p.href} picture={p.picture} />
+                {p.about && <span>{p.about}</span>}
+              </li>
+            ))}
+          </ul>
+          <p className={`mt-8 text-[13px] leading-6 ${EASE}`}>
+            The street has Toronto’s weather right now. Data source:{' '}
+            <SiteLink
+              word="Environment and Climate Change Canada"
+              href="https://eccc-msc.github.io/open-data/licence/readme_en"
+              name="Open data licence"
+              picture={eccc}
+            />
+            .
+          </p>
+        </div>
+      </main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd).replace(/</g, '\\u003c') }} />
-    </SiteProvider>
+    </div>
   )
 }

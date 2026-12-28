@@ -39,7 +39,7 @@ export function buildLlmsTxt(origin: string, limits: Limits): string {
     2,
   )
 
-  return `# ${RESUME.name}: AI Engineer
+  return `# ${RESUME.name}: Product Engineer
 
 > ${RESUME.name} is a ${RESUME.role}${current ? ` at ${current.company}` : ''} in ${RESUME.location}. In his words: "${RESUME.pitch}" This site is his interactive resume plus an AI clone of him that answers questions in his voice, grounded in his resume, his work notes and his own interview answers, with citations. Agents can evaluate him for a role over MCP.
 
@@ -55,7 +55,7 @@ ${RESUME.community.map((c) => `\nOutside work: ${c.company} (${c.role}). ${c.blu
 
 ## What this site offers
 
-- [Interactive resume](${origin}/): the human view, with the AI clone embedded.
+- [Interactive resume](${origin}/resume): the human view, with the AI clone embedded and a match check for a role.
 - [Notes](${origin}/notes): project stories, how he works, and tips for building with AI agents. [RSS](${origin}/notes/feed.xml).
 - [MCP server](${mcpUrl}): tools for agents to read his profile and resume, ask his AI clone questions and assess fit for a role.
 - [Resume and profile as JSON](${origin}/api/profile): the same public data, no MCP needed.
@@ -104,7 +104,7 @@ Raw JSON-RPC over HTTP:
 - list_notes(): his published notes, newest first, with a summary and link for each.
 - get_note(slug): one note in full, as markdown.
 - ask_raj(question, context?): a first-person answer from the AI clone, with numbered citations and a source list.
-- assess_fit(role_title, job_description, company?, culture_notes?): overall verdict, technical and culture scores with strengths, gaps and evidence, unknowns, and questions for Raj.
+- assess_fit(role_title, job_description, company?, culture_notes?, team_style?): a match percentage with each requirement judged, overall verdict, technical and culture scores with strengths, gaps and evidence, unknowns, and questions for Raj.
 
 Resource: ${RESUME_URI} (text/markdown, the full resume).
 Prompt: evaluate_candidate(role_title, job_description?, company?): a step-by-step, evidence-based fit evaluation.

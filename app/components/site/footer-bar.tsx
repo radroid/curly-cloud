@@ -30,7 +30,7 @@ function useAnyInView(ids: string[]): boolean {
 
 /**
  * C17 (desktop). A quiet "say hello" pill at the bottom-left of the reading column, shown while
- * neither the hero nor Contact is on screen. On mobile the same things live in the dock menu.
+ * neither the match nor Contact is on screen. On mobile the same things live in the dock menu.
  */
 export function FooterBar(): React.ReactNode {
   const hidden = useAnyInView(['home', 'contact'])

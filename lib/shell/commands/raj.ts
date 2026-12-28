@@ -71,7 +71,7 @@ const resume: CommandDef = {
     outln(ctx, hi('EDUCATION'))
     for (const e of r.education) outln(ctx, accent('• '), `${e.credential}, ${e.school} `, dim(`(${e.period})`))
     outln(ctx)
-    outln(ctx, dim('Also: '), cmd('resume --json'), dim(' · '), cmd('cat resume.md'), dim(' · '), route('/', 'the website'))
+    outln(ctx, dim('Also: '), cmd('resume --json'), dim(' · '), cmd('cat resume.md'), dim(' · '), route('/resume', 'the web version'))
     return 0
   },
 }

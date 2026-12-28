@@ -3,7 +3,8 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import { RESUME } from '@/content/resume'
-import { NAV_SECTIONS, useActiveSection } from '@/app/lib/use-active-section'
+import { NAV_SECTIONS } from '@/app/lib/nav-sections'
+import { useActiveSection } from '@/app/lib/use-active-section'
 import { useLocalTime } from '@/app/lib/use-local-time'
 import { useSite } from './site-context'
 
@@ -113,7 +114,7 @@ export function Dock() {
               <span className="absolute -inset-1/2 animate-spin bg-[conic-gradient(transparent_25%,var(--color-pine)_75%)] still:animate-none still:bg-pine" />
             </span>
             <span aria-hidden data-pulse className="absolute -inset-[3px] rounded-[15px] border-2 border-coral opacity-0" />
-            <Image data-nod src="/raj-avatar.webp" alt="" width={38} height={38} className="relative size-[38px] rounded-xl ring-1 ring-term-accent" />
+            <Image data-nod src="/mark.svg" alt="" width={38} height={38} className="relative size-[38px] rounded-xl ring-1 ring-term-accent" />
           </span>
           Ask Raj
         </button>

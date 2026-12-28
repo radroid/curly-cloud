@@ -1,10 +1,11 @@
 # curlycloud.dev
 
-Raj Dholakia's AI-Engineer resume, with an AI clone of Raj built in.
+Raj Dholakia's resume, with an AI clone of Raj built in.
 
 | Where | What |
 |-------|------|
-| `/` | The interactive resume. A point-cloud portrait opens it, and each bright point is a source the clone can cite. Numbers are drawn as charts and the work history as a timeline. Every line is a citable source: a citation opens it and lights it up. It also has a skill filter, a role-fit check and setup instructions for agents. Motion comes in High, Medium and Saver tiers and respects reduced motion. |
+| `/` | The front door: a raccoon on King Street that chases the street food you toss it, by day and by night, in the weather Toronto has right now (data source: [Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/licence/readme_en)), then who Raj is and what's live. |
+| `/resume` | The interactive resume. It opens on "How well do we match?": paste a job description, or pick a role and describe the team, for a percentage with its evidence. Numbers are drawn as charts and the work history as a timeline. Every line is a citable source: a citation opens it and lights it up. It also has a skill filter, the Ask panel and setup instructions for agents. Motion comes in High, Medium and Saver tiers and respects reduced motion. |
 | `/terminal` | The same information as a shell, which also teaches how a terminal works: commands, variables, quoting, pipes, `learn`. |
 | `/mcp` | An MCP server so a company's agent can interview the clone and assess fit (`ask_raj`, `assess_fit`, `get_profile`, `get_resume`, `list_topics`). |
 | `/llms.txt` | A plain-text brief for agents. |
@@ -12,7 +13,7 @@ Raj Dholakia's AI-Engineer resume, with an AI clone of Raj built in.
 | `/mac` | The 1984 Macintosh version of the site. |
 | `interview/raj-interview.html` | An offline, HyperCard-style interview stack Raj uses to feed the clone. |
 
-Read [`CLONE-PLAN.md`](CLONE-PLAN.md) for the architecture, privacy model and API contracts, [`REDESIGN-PLAN.md`](REDESIGN-PLAN.md) for the design of `/`, and [`CLAUDE.md`](CLAUDE.md) for working conventions.
+Read [`CLONE-PLAN.md`](CLONE-PLAN.md) for the architecture, privacy model and API contracts, [`REDESIGN-PLAN.md`](REDESIGN-PLAN.md) for the design of `/resume`, and [`CLAUDE.md`](CLAUDE.md) for working conventions.
 
 ## How the clone works
 

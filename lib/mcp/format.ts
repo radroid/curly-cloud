@@ -6,8 +6,9 @@
 import { NOTE_KINDS, type Note } from '@/content/notes'
 import { RESUME, type ResumeData } from '@/content/resume'
 import { TOPICS, topicLabel } from '@/content/topics'
-import type { Answer, CitationSource, FitAssessment, FitDimension, TopicSummary } from '@/lib/rag/types'
+import type { Answer, CitationSource, FitAssessment, FitDimension, FitRequirement, TopicSummary } from '@/lib/rag/types'
 import type { McpSource, McpTopic } from '@/lib/mcp/schemas'
+import type { Band } from '@/lib/match/score'
 
 export const DEFAULT_ORIGIN = 'https://curlycloud.dev'
 
@@ -32,7 +33,7 @@ export function toMcpSource(s: CitationSource, cited: Set<number>, origin: strin
     topic: s.topic ?? null,
     section: pub ? topicLabel(s.topic) : null,
     snippet: pub ? (s.snippet ?? null) : null,
-    url: pub && s.anchor ? `${origin}/#${s.anchor}` : null,
+    url: pub && s.anchor ? `${origin}/resume#${s.anchor}` : null,
     cited: cited.has(s.n),
   }
 }
@@ -131,6 +132,8 @@ export interface FitStructured {
   overall: { score: number; verdict: FitAssessment['overall']['verdict']; summary: string }
   technical: FitDimension
   culture: FitDimension
+  match: { overall: number; could: number; work: number; culture: number | null; axes: number; band: Band } | null
+  requirements: FitRequirement[]
   unknowns: string[]
   questionsForRaj: string[]
   sources: McpSource[]
@@ -142,7 +145,8 @@ export interface FitStructured {
 export function normalizeFit(f: FitAssessment, origin: string): FitStructured {
   const technical = dimension(f.technical)
   const culture = dimension(f.culture)
-  const cited = new Set([...technical.evidence, ...culture.evidence])
+  const cited = new Set([...technical.evidence, ...culture.evidence, ...f.requirements.flatMap((r) => r.evidence)])
+  const { overall, could, band } = f.match ?? {}
   const verdict = VERDICTS.includes(f.overall?.verdict) ? f.overall.verdict : 'mixed'
   return {
     roleTitle: f.roleTitle,
@@ -150,6 +154,9 @@ export function normalizeFit(f: FitAssessment, origin: string): FitStructured {
     overall: { score: score(f.overall?.score), verdict, summary: String(f.overall?.summary ?? '') },
     technical,
     culture,
+    // A posting always gives an overall number; the null cases in `Match` are for picking a role alone.
+    match: f.match && overall != null && could != null && band ? { ...f.match, overall, could, band } : null,
+    requirements: f.requirements,
     unknowns: strings(f.unknowns),
     questionsForRaj: strings(f.questionsForRaj),
     sources: (f.sources ?? []).map((s) => toMcpSource(s, cited, origin)),
@@ -175,6 +182,29 @@ function dimensionBlock(name: string, d: FitDimension): string[] {
   ]
 }
 
+const STATUS_LABEL: Record<FitRequirement['status'], string> = {
+  direct: 'Yes',
+  partial: 'Partly',
+  unknown: 'No evidence either way',
+  gap: 'No',
+}
+
+function matchBlock(f: FitStructured): string[] {
+  if (!f.match) return []
+  const { overall, could, work, culture, axes } = f.match
+  const parts = culture === null ? `work ${work}%, culture not scored (send team_style with four or more axes)` : `work ${work}%, culture ${culture}% from ${axes} axes`
+  return [
+    `**Match: ${overall}%** (${parts}).${could > overall ? ` Up to ${could}% if the unknowns check out.` : ''}`,
+    '',
+    '### Requirements',
+    ...f.requirements.map((r) => {
+      const evidence = r.evidence.map((n) => `[${n}]`).join('')
+      return `- ${STATUS_LABEL[r.status]}: ${r.text}${r.must ? ' (must-have)' : ''}${evidence ? ` ${evidence}` : ''}${r.note ? `. ${r.note}` : ''}`
+    }),
+    '',
+  ]
+}
+
 export function fitMarkdown(f: FitStructured): string {
   const role = f.company ? `${f.roleTitle} at ${f.company}` : f.roleTitle
   return [
@@ -182,6 +212,7 @@ export function fitMarkdown(f: FitStructured): string {
     '',
     `**Overall: ${f.overall.verdict} (${f.overall.score}/5).** ${f.overall.summary}`,
     '',
+    ...matchBlock(f),
     ...dimensionBlock('Technical fit', f.technical),
     ...dimensionBlock('Culture fit', f.culture),
     '### Unknowns (no evidence either way; ask Raj)',

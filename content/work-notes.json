@@ -9,7 +9,7 @@
     "id": "note:eddy:role:split",
     "topic": "leadership",
     "title": "Eddy Solutions: what I do, what AI agents do and what the team does",
-    "body": "At Eddy I direct AI coding agents, and they typed most of the code in the projects I describe. My part is the goal, the scope, the design decisions, the checks that say a task is done, testing by hand, and the call to release. For the move of the sensor ingestion I also ran the production steps myself. I don't work alone. An outside backend team owns the core C# API and wrote most of its routes, and its senior developers approved the pull requests for Eddy HQ. The data team owns the analytics and the tables where sensor readings land. Colleagues in product and in the field shaped what we built."
+    "body": "At Eddy I direct AI coding agents. They typed most of the code in the projects I describe, and now they type all of my code. My part is the goal, the scope, the design decisions, the checks that say a task is done, testing by hand, and the call to release. For the move of the sensor ingestion I also ran the production steps myself. I don't work alone. An outside backend team owns the core C# API and wrote most of its routes, and its senior developers approved the pull requests for Eddy HQ. The data team owns the analytics and the tables where sensor readings land. Colleagues in product and in the field shaped what we built."
   },
   {
     "id": "note:eddy:role:limits",
@@ -231,7 +231,7 @@
     "id": "note:eddy:agents:two-ends",
     "topic": "ai",
     "title": "Working with AI agents: a person at the two ends",
-    "body": "Most of the code I shipped in 2026 was typed by AI coding agents, mainly Claude Code. My working model puts a person at the two ends. At the start I define the goal. At the end I check the result and decide on the release. The agents work in the middle and choose how to build it. This only works when an agent can check its own work, so each project gets a way to do that: tests, a staging copy, or a script that prints the answer. It moved my attention to what should be built and whether the result is right."
+    "body": "AI coding agents, mainly Claude Code, type all of my code now, and they review most of it too. They typed most of what I shipped in 2026. My working model puts a person at the two ends. At the start I define the goal. At the end I check the result and decide on the release. The agents work in the middle and choose how to build it. This only works when an agent can check its own work, so each project gets a way to do that: tests, a staging copy, or a script that prints the answer. It moved my attention to what should be built and whether the result is right."
   },
   {
     "id": "note:eddy:agents:done-when",

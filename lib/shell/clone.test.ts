@@ -62,12 +62,12 @@ describe('ask', () => {
         "[1] Resume · Eddy Solutions — Built and run the company's MCP server on top of the tracker: Streamable HTTP for humans with personal access…\n" +
         '[2] How do you decide what to build first?\n',
     )
-    // Markers were never split across segments, and public ones link to the website anchor.
+    // Markers were never split across segments, and public ones link to the line on /resume.
     const cite = r.outSegs.find((s) => s.text === '[1]')
-    expect(cite?.link).toEqual({ kind: 'route', href: '/#r-exp-eddy-mcp' })
+    expect(cite?.link).toEqual({ kind: 'route', href: '/resume#r-exp-eddy-mcp' })
     expect(r.outSegs.find((s) => s.text === '[2]')?.link).toBeUndefined()
     const title = r.outSegs.find((s) => s.text === 'Resume · Eddy Solutions')
-    expect(title?.link).toEqual({ kind: 'route', href: '/#r-exp-eddy-mcp' })
+    expect(title?.link).toEqual({ kind: 'route', href: '/resume#r-exp-eddy-mcp' })
     // The private source is a label only, dimmed, with no snippet.
     expect(r.outSegs.find((s) => s.text === 'How do you decide what to build first?')?.style).toBe('dim')
   })
@@ -201,6 +201,11 @@ const ASSESSMENT: FitAssessment = {
   overall: { score: 4, verdict: 'promising', summary: 'Strong on retrieval and MCP.' },
   technical: { score: 4, summary: 'Deep RAG and eval work.', strengths: ['Built MCP servers'], gaps: ['No Kubernetes'], evidence: [1] },
   culture: { score: 3, summary: 'Likes ownership.', strengths: ['Leads teams'], gaps: [], evidence: [] },
+  requirements: [
+    { text: 'Build MCP servers', must: true, status: 'direct', evidence: [1], note: '' },
+    { text: 'Kubernetes', must: false, status: 'unknown', evidence: [], note: 'No source covers this.' },
+  ],
+  match: { overall: 67, could: 100, work: 67, culture: null, axes: 0, band: 'partial' },
   questionsForRaj: ['Remote or hybrid?'],
   unknowns: ['Security clearance'],
   sources: [SOURCES[0]],

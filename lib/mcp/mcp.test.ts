@@ -77,6 +77,11 @@ const cannedFit: FitAssessment = {
   overall: { score: 4, verdict: 'promising', summary: 'Strong on MCP and RAG; unclear on scale.' },
   technical: { score: 4, summary: 'Ships MCP and RAG.', strengths: ['MCP servers in production'], gaps: ['No Rust'], evidence: [1] },
   culture: { score: 3, summary: 'Values reliability.', strengths: ['Owns outcomes'], gaps: [], evidence: [2] },
+  requirements: [
+    { text: 'Build MCP servers', must: true, status: 'direct', evidence: [1], note: '' },
+    { text: 'Kubernetes', must: false, status: 'unknown', evidence: [], note: 'No source covers this.' },
+  ],
+  match: { overall: 67, could: 100, work: 67, culture: null, axes: 0, band: 'partial' },
   questionsForRaj: ['How do you feel about on-call?'],
   unknowns: ['Kubernetes experience'],
   sources: [publicSource, privateSource],
@@ -318,13 +323,13 @@ describe('ask_raj', () => {
 
     const t = text(r)
     expect(t).toContain(cannedAnswer.text)
-    expect(t).toContain('[1] Resume · Eddy Solutions — resume/experience (resume section: Experience, https://curlycloud.dev/#r-exp-eddy-mcp)')
+    expect(t).toContain('[1] Resume · Eddy Solutions — resume/experience (resume section: Experience, https://curlycloud.dev/resume#r-exp-eddy-mcp)')
     expect(t).toContain('[2] What will you not compromise on? — interview/principles (private')
     expect(t).toContain('AI-generated')
 
     expect(r.structuredContent).toMatchObject({ answer: cannedAnswer.text, cited: [1, 2], provider: 'workers-ai', guarded: false })
     const [pub, priv] = r.structuredContent.sources
-    expect(pub).toMatchObject({ snippet: publicSource.snippet, url: 'https://curlycloud.dev/#r-exp-eddy-mcp', section: 'Experience', cited: true })
+    expect(pub).toMatchObject({ snippet: publicSource.snippet, url: 'https://curlycloud.dev/resume#r-exp-eddy-mcp', section: 'Experience', cited: true })
     expect(priv).toMatchObject({ visibility: 'private', snippet: null, url: null, section: null, title: privateSource.title })
 
     expect(h.answer).toHaveBeenCalledWith(h.env, {
@@ -418,7 +423,7 @@ describe('assess_fit', () => {
   const args = { role_title: 'Senior AI Engineer', job_description: 'Build MCP servers and RAG. Rust a plus.', company: 'Acme' }
 
   it('returns the assessment as structured content and a markdown summary', async () => {
-    const r = await callTool('assess_fit', { ...args, culture_notes: 'Small team, remote.' })
+    const r = await callTool('assess_fit', { ...args, culture_notes: 'Small team, remote.', team_style: { pace: 4, shipping: 4 } })
     expect(r.isError).toBeUndefined()
     expect(r.structuredContent).toMatchObject({
       roleTitle: 'Senior AI Engineer',
@@ -426,6 +431,7 @@ describe('assess_fit', () => {
       overall: { verdict: 'promising', score: 4 },
       technical: { score: 4, gaps: ['No Rust'], evidence: [1] },
       culture: { score: 3 },
+      match: { overall: 67, could: 100, band: 'partial' },
       unknowns: ['Kubernetes experience'],
       questionsForRaj: ['How do you feel about on-call?'],
     })
@@ -434,6 +440,9 @@ describe('assess_fit', () => {
     const t = text(r)
     expect(t).toContain('## Fit assessment: Senior AI Engineer at Acme')
     expect(t).toContain('**Overall: promising (4/5).**')
+    expect(t).toContain('**Match: 67%** (work 67%, culture not scored')
+    expect(t).toContain('- Yes: Build MCP servers (must-have) [1]')
+    expect(t).toContain('- No evidence either way: Kubernetes')
     expect(t).toContain('### Technical fit: 4/5')
     expect(t).toContain('### Culture fit: 3/5')
     expect(t).toContain('- Kubernetes experience')
@@ -445,11 +454,18 @@ describe('assess_fit', () => {
       jobDescription: args.job_description,
       company: 'Acme',
       cultureNotes: 'Small team, remote.',
+      team: { pace: 4, shipping: 4 },
       channel: 'mcp',
       clientId: expect.any(String),
       keyId: null,
     })
     expect(rateRows().map((r) => r.bucket)).toEqual(['fit:all', expect.stringMatching(/^fit:day:/), expect.stringMatching(/^mcp:a:/)])
+  })
+
+  it('rejects a team axis it does not know, instead of dropping it', async () => {
+    const r = await callTool('assess_fit', { ...args, team_style: { vibes: 5 } })
+    expect(r.isError).toBe(true)
+    expect(h.assessFit).not.toHaveBeenCalled()
   })
 
   it('clamps out-of-range model output so it still matches the schema', async () => {

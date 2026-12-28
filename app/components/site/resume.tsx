@@ -7,7 +7,7 @@ import { useSite, useSkillHover } from './site-context'
 /**
  * Building blocks shared by the resume sections. Every resume line renders through `Bullet`,
  * which keeps its citation anchor as the element id. The sections live in their own files:
- * hero, profile, numbers, skills, timeline, work, builds, community (see app/page.tsx).
+ * hero, profile, numbers, skills, timeline, work, builds, community (see app/resume/page.tsx).
  */
 
 /** Section title in the display face, with its bracketed nav index: `[2] WORK`. */

@@ -121,7 +121,7 @@ function Instrument({ stat }: { stat: Stat }): React.ReactNode {
   const suffix = stat.suffix.trim()
   return (
     <li ref={ref} className="grid min-w-0 grid-rows-[auto_auto_1fr_auto] border-t border-rule pb-[30px] pt-5 @max-[560px]:pb-[22px] @max-[560px]:pt-3.5">
-      <p className="type-display whitespace-nowrap text-[clamp(54px,7.2cqi,92px)] tabular-nums @max-[560px]:text-[46px]">
+      <p className="type-display whitespace-nowrap text-[clamp(54px,7.2cqi,92px)] tabular-nums @max-[560px]:text-[min(46px,14cqi)]">
         <span className="sr-only normal-case">{spokenValue(stat)}</span>
         {/* Anton has no tabular figures, so the final number holds the width and the count sits
             over it in a fixed box, anchored right: nothing around it moves while it counts. */}

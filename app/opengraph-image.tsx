@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og'
 import { RESUME } from '@/content/resume'
 
-export const alt = 'Raj Dholakia — AI Engineer. Ask his AI clone, or connect your agent over MCP.'
+export const alt = 'Raj Dholakia — Product Engineer. Ask his AI clone, or connect your agent over MCP.'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
@@ -17,7 +17,7 @@ export default function OpenGraphImage(): ImageResponse {
   return new ImageResponse(
     (
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: PAPER, padding: 72, color: INK }}>
-        <div style={{ fontSize: 26, letterSpacing: 4, color: FOREST, textTransform: 'uppercase' }}>AI Engineer · Toronto</div>
+        <div style={{ fontSize: 26, letterSpacing: 4, color: FOREST, textTransform: 'uppercase' }}>Product Engineer · Toronto</div>
         <div style={{ fontSize: 92, fontWeight: 700, marginTop: 18, letterSpacing: -2 }}>{RESUME.name}</div>
         <div style={{ fontSize: 38, lineHeight: 1.3, marginTop: 20, maxWidth: 940, color: INK }}>{RESUME.pitch}</div>
         <div style={{ display: 'flex', marginTop: 'auto', alignItems: 'center', gap: 20 }}>

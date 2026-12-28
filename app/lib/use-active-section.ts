@@ -1,15 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-
-/** The bracket nav shared by the top bar and the mobile dock: `[1] HOME` … `[5] CONTACT`. */
-export const NAV_SECTIONS: { id: string; label: string }[] = [
-  { id: 'home', label: 'Home' },
-  { id: 'work', label: 'Work' },
-  { id: 'fit', label: 'Fit' },
-  { id: 'agents', label: 'Agents' },
-  { id: 'contact', label: 'Contact' },
-]
+import { NAV_SECTIONS } from './nav-sections'
 
 // One scroll listener for every subscriber. The current section is the last one whose top has
 // passed the middle of the viewport, so between nav sections (profile, how-it-works) the one above

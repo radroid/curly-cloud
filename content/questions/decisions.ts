@@ -34,7 +34,7 @@ export const DECISIONS: Question[] = [
     type: 'open',
     depth: 3,
     prompt:
-      "Twice now you've built something that worked and then recommended not shipping it: the Pinhous recommendations POC and the IMAP MCP server. What's the rule you're following?",
+      "You built a recommendations POC at Pinhous that worked, then recommended not shipping it. What's the rule you were following?",
     hint: 'Try to write it as one sentence someone else could apply without you in the room.',
     followUps: [
       'What would the numbers have needed to show for you to say ship?',

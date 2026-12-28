@@ -14,6 +14,7 @@ export interface FakeChatInput {
   messages: { role: string; content: string }[]
   stream?: boolean
   response_format?: unknown
+  reasoning_effort?: unknown
 }
 
 export interface FakeAiOptions {
@@ -103,7 +104,8 @@ export function createFakeAi(options: FakeAiOptions = {}): FakeAi {
         return { response: scored.slice(0, Number(inputs.top_k ?? scored.length)) }
       }
       const input = inputs as unknown as FakeChatInput
-      if (input.response_format) {
+      // gpt-oss is told the schema in its instructions instead (workers-ai.ts).
+      if (input.response_format || input.reasoning_effort) {
         const attempt = jsonAttempt++
         const reply = typeof options.json === 'function' ? (options.json as (i: FakeChatInput, a: number) => unknown)(input, attempt) : options.json
         return { response: reply ?? {}, usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 } }

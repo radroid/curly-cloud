@@ -55,7 +55,7 @@ ask_raj and assess_fit are answered by an AI clone of Raj, not Raj himself. The 
 
 To evaluate fit for a role:
 1. get_profile: overview, skills, and the topics the clone can speak to.
-2. assess_fit: pass the role title and the full job description (plus company and culture notes if you have them).
+2. assess_fit: pass the role title and the full job description (plus company, culture notes and team_style if you know them).
 3. ask_raj: one specific follow-up per gap or unknown, with the role in \`context\`.
 get_resume (or the resume resource) has the full resume. list_notes and get_note have the stories and tips he has published. The evaluate_candidate prompt walks through the whole process.
 
@@ -100,7 +100,7 @@ export function createRajMcpServer(ctx: RajMcpContext): McpServer {
   const server = new McpServer(
     {
       name: MCP_SERVER_NAME,
-      title: `${RESUME.name}: AI Engineer (AI clone)`,
+      title: `${RESUME.name}: Product Engineer (AI clone)`,
       version: MCP_SERVER_VERSION,
       websiteUrl: origin,
       description: `Evaluate ${RESUME.name} for a role: public profile and resume, plus an AI clone that answers in his voice with citations.`,
@@ -141,12 +141,12 @@ export function createRajMcpServer(ctx: RajMcpContext): McpServer {
     {
       title: 'Assess fit for a role',
       description:
-        'Assess Raj’s fit for a role from its job description. Returns an overall verdict and 1–5 scores for technical and culture fit, each with strengths, gaps and cited evidence, plus unknowns (requirements with no evidence either way) and questions to ask Raj. AI-generated from his resume and interview answers. Counts against the daily limit and a smaller assess_fit limit, so call it once per role and use ask_raj for follow-ups.',
+        'Assess Raj’s fit for a role from its job description. Returns a match percentage with every requirement judged against his evidence, an overall verdict, and 1–5 scores for technical and culture fit, each with strengths, gaps and cited evidence, plus unknowns (requirements with no evidence either way) and questions to ask Raj. AI-generated from his resume and interview answers. Counts against the daily limit and a smaller assess_fit limit, so call it once per role and use ask_raj for follow-ups.',
       inputSchema: fitInput(limits),
       outputSchema: fitOutput,
       annotations: { title: 'Assess fit for a role', ...READ_ONLY },
     },
-    async ({ role_title, job_description, company, culture_notes }): Promise<CallToolResult> => {
+    async ({ role_title, job_description, company, culture_notes, team_style }): Promise<CallToolResult> => {
       const denied = await gateLlmCall(ctx, 'assess_fit')
       if (denied) return denied
       try {
@@ -155,6 +155,7 @@ export function createRajMcpServer(ctx: RajMcpContext): McpServer {
           jobDescription: job_description,
           company: company || null,
           cultureNotes: culture_notes || null,
+          team: team_style,
           channel: 'mcp',
           clientId: ctx.clientId,
           keyId: ctx.key?.id ?? null,
@@ -252,7 +253,7 @@ export function createRajMcpServer(ctx: RajMcpContext): McpServer {
     'resume',
     RESUME_URI,
     {
-      title: `${RESUME.name}: AI Engineer resume`,
+      title: `${RESUME.name}: Product Engineer resume`,
       description: 'Raj’s full public resume in markdown. Same content as get_resume.',
       mimeType: 'text/markdown',
     },
@@ -285,7 +286,7 @@ export function evaluationPlan(roleTitle: string, jobDescription: string | undef
     '',
     'Steps:',
     '1. Call get_profile for his background, skills and the topics his AI clone can speak to.',
-    `2. Call assess_fit once with role_title${company ? ', company' : ''} and the full job description (add culture_notes if you know anything about the team).`,
+    `2. Call assess_fit once with role_title${company ? ', company' : ''} and the full job description (add culture_notes and team_style if you know anything about the team).`,
     '3. For each gap and unknown in the assessment, and each must-have requirement it does not clearly cover, call ask_raj with one specific question (e.g. "Tell me about a time you…") and the role in `context`. Keep it to about five questions; they count against a daily limit.',
     '4. Use get_resume if you need dates, scope or exact outcomes.',
     '',

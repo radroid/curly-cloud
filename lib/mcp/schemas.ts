@@ -3,11 +3,14 @@
  * agents see in tools/list and validates tool input and `structuredContent` against them.
  */
 import { z } from 'zod'
+import { AXES } from '@/content/match'
 import type { Limits } from '@/lib/env'
 
 const SOURCE_KINDS = ['resume', 'profile', 'interview', 'note', 'correction'] as const
 const PROVIDERS = ['anthropic', 'workers-ai'] as const
 const VERDICTS = ['strong', 'promising', 'mixed', 'weak'] as const
+const STATUSES = ['direct', 'partial', 'unknown', 'gap'] as const
+const BANDS = ['strong', 'partial', 'low'] as const
 
 // ── Inputs ───────────────────────────────────────────────────────────────────
 
@@ -28,6 +31,13 @@ export function askInput(limits: Pick<Limits, 'maxQuestionChars'>) {
   }
 }
 
+const step = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
+
+/** Strict, so a misspelled axis is an error the agent can fix rather than an answer quietly dropped. */
+const teamStyle = z.strictObject(
+  Object.fromEntries(AXES.map((a) => [a.id, step.optional().describe(`${a.label}: 1 = ${a.low}, 5 = ${a.high}.`)])),
+)
+
 export function fitInput(limits: Pick<Limits, 'maxJobDescriptionChars'>) {
   return {
     role_title: z.string().trim().min(1).max(200).describe('Role title, e.g. "Senior AI Engineer".'),
@@ -44,6 +54,11 @@ export function fitInput(limits: Pick<Limits, 'maxJobDescriptionChars'>) {
       .max(4000)
       .optional()
       .describe('Anything about the team or culture: values, pace, remote/office, how decisions get made.'),
+    team_style: teamStyle
+      .optional()
+      .describe(
+        'How the team works, 1 to 5 on each axis; neither end is better. Send only what you know: guesses make the match worse, not better. The match gets a culture score from four axes up.',
+      ),
   }
 }
 
@@ -95,6 +110,28 @@ export const fitOutput = {
   overall: z.object({ score: z.number().min(1).max(5), verdict: z.enum(VERDICTS), summary: z.string() }),
   technical: fitDimensionSchema,
   culture: fitDimensionSchema,
+  match: z
+    .object({
+      overall: z.number().int().min(0).max(100).describe('Match percentage: 70% work and 30% culture, or work alone without a culture score.'),
+      could: z.number().int().min(0).max(100).describe('What it becomes if every unknown requirement turns out to be met.'),
+      work: z.number().int().min(0).max(100),
+      culture: z.number().int().min(0).max(100).nullable().describe('From team_style. Null with fewer than four axes.'),
+      axes: z.number().int().min(0).describe('How many team_style axes the culture score compares.'),
+      band: z.enum(BANDS),
+    })
+    .nullable()
+    .describe('Computed from `requirements`, not judged by the model. Null when the posting lists no requirements.'),
+  requirements: z
+    .array(
+      z.object({
+        text: z.string(),
+        must: z.boolean().describe('A must-have counts double.'),
+        status: z.enum(STATUSES).describe('direct: a source shows it. partial: related work. unknown: nothing either way. gap: a source shows he lacks it.'),
+        evidence: z.array(z.number().int()),
+        note: z.string(),
+      }),
+    )
+    .describe('Each requirement in the posting, judged on its own.'),
   unknowns: z.array(z.string()).describe('Requirements with no evidence either way. Ask Raj.'),
   questionsForRaj: z.array(z.string()),
   sources: z.array(mcpSourceSchema),
