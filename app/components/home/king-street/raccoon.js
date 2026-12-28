@@ -14,6 +14,23 @@ const EAT = {
 }
 export const BIG = 1.3
 const FS = 0.86 * BIG
+/** The road a piece of food covers as it lies: the middle, which way it points, half its length and width, and its height. */
+export const lie = (f) => {
+  const { e, R, p } = f,
+    k = FS * (f.left ?? 1),
+    l = Math.hypot(R[0], R[3]) || 1,
+    fx = e.fx[Math.min(3, f.bite)],
+    mid = ((fx + e.back) / 2) * k
+  return Object.assign((f.bait ??= { food: f }), {
+    ca: R[0] / l,
+    sa: R[3] / l,
+    x: p[0] + R[0] * mid,
+    y: p[1] + R[3] * mid,
+    z: p[2],
+    hx: ((fx - e.back) / 2) * k,
+    hy: e.hw[0] * 1.06 * k,
+  })
+}
 const MENU = ['dog', 'patty', 'peameal', 'tart']
 const GRAV = 432
 /** Hull points: an ellipse at two heights, so it can rock and roll as well as slide. */
@@ -1167,43 +1184,28 @@ export class Coon3 {
       )
     }
   }
-  /** Shadows and contact dark on the road, then the food and the animal. */
+  /** The food in its hands. */
+  get held() {
+    return this.cur && (this.hold || this.st === 'feel') ? this.cur : null
+  }
+  /** A piece of food, or a bit of one, ready to draw. `left` is how much of its last stage the pigeons have left. */
+  item(f) {
+    return { m: this.FM[f.i], mats: rigid(f.R, f.p, Math.max(0.01, f.sc * (f.left ?? 1) * FS)), group: 's' + Math.min(3, f.bite), lit: f.lit, glow: f.glow }
+  }
+  /** A bit pulled off food `i`, small enough for a beak. hold() puts its middle at `at`. */
+  bit(i) {
+    const e = EAT[MENU[i]],
+      sc = 1.9 / e.hw[0]
+    return { i, sc, left: 1, bite: 3, mid: ((e.fx[3] + e.back) / 2) * sc * FS, half: e.half[2] * 0.8 * sc * FS, at: [0, 0, 0], p: [0, 0, 0], R: M3.id() }
+  }
+  /** Shadow and contact dark on the road, then the animal and what it holds. Food that lies about is drawn with the pigeons. */
   draw() {
-    const { E, S, rig: R, k, lit, glow } = this,
-      fb = E.sn,
-      it = (f) => ({ m: this.FM[f.i], mats: rigid(f.R, f.p, Math.max(0.01, f.sc * FS)), group: 's' + Math.min(3, f.bite), lit: f.lit, glow: f.glow }),
-      held = this.cur && (this.hold || this.st === 'feel') ? this.cur : null,
-      loose = this.food.filter((f) => f !== held)
-    if (loose.length) {
-      const L = V3.norm(E.def.L),
-        b = [1e9, 1e9, -1e9, -1e9]
-      let hi = 8
-      for (const f of loose) {
-        const sx = f.p[0] - (L[0] / L[2]) * f.p[2],
-          sy = f.p[1] - (L[1] / L[2]) * f.p[2]
-        b[0] = Math.min(b[0], f.p[0], sx)
-        b[1] = Math.min(b[1], f.p[1], sy)
-        b[2] = Math.max(b[2], f.p[0], sx)
-        b[3] = Math.max(b[3], f.p[1], sy)
-        hi = Math.max(hi, f.p[2])
-      }
-      const c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, hi / 2],
-        r = Math.hypot(b[2] - b[0], b[3] - b[1], hi) / 2 + 13,
-        items = loose.map(it)
-      S.begin(items, c, r)
-      S.shadow(fb, {
-        soft: 0.035,
-        lit: Math.min(...loose.map((f) => f.lit)),
-        glow: loose[0].glow,
-        ao: 0.8,
-        balls: loose.map((f) => [f.p[0], f.p[1], Math.max(1.4, f.p[2]), f.e.half[1] * 0.95]),
-      })
-      S.draw(fb, items)
-    }
+    const { E, S, rig: R, k, lit, glow, held } = this,
+      fb = E.sn
     const cw = E.cv.clientWidth || W,
       zoom = ((E.view[2] * E.cv.width) / W) * k,
       items = [{ m: this.M, mats: R.mats(), lit, glow, shells: zoom > 2.4 ? 18 : zoom > 1.2 ? 13 : 9 }]
-    if (held && held.sc > 0.02) items.push({ ...it(held), lit, glow })
+    if (held && held.sc > 0.02) items.push({ ...this.item(held), lit, glow })
     const c = R.ix.spine.at,
       r = 50 * BIG
     S.begin(items, [c[0], c[1], 12 * BIG], r)

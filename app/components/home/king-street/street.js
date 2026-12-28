@@ -1,9 +1,10 @@
 import { DAY, FS_CONCRETE, FS_DAYLIT, FS_SNOW, NIGHT, RAILS, ground } from './road'
 import { FB2, N2, bake, cvs, flatHeight, mixc, relief, rnd, ss } from './paint'
 import { H, TAU, W, clamp, ease, mix, ribbon, rng } from './engine'
-import { BIG, Coon3 } from './raccoon'
+import { BIG, Coon3, lie } from './raccoon'
 import { Flock3 } from './pigeons'
 import { LOOKS, weather } from './weather'
+import { M3 } from './stage3'
 
 /** A plain white picture, tinted when it is drawn: the overhead wires and the pantograph. */
 function solid() {
@@ -900,23 +901,52 @@ export const KING_STREET = {
       }
     }
     // The pigeons see the streetcar coming before it is in the picture. Its roof leans over the far side of the track, and would
-    // hide a bird that stood close to it there.
-    const tram = (x, y) => {
+    // hide a bird that stood close to it there. The higher the bird, the less it hides; but on the wing a bird is wider.
+    const tram = (x, y, z = 0) => {
       const [q, side] = onTrack(x, y),
         s = sAt(q),
         front = car.off > 0 ? IN - car.off * V : car.d,
+        ahead = s - front,
+        v = car.off > 0 ? V : car.v,
+        // it picks up speed on the way: 44 a second, until it is at its usual pace
+        run = (V * V - v * v) / 88,
         n = Math.hypot(1, fyd(q))
       return {
-        ahead: s - front,
+        ahead,
+        due: ahead < 0 || v < 4 ? ahead / 60 : ahead < run ? (Math.sqrt(v * v + 88 * ahead) - v) / 44 : (V - v) / 44 + (ahead - run) / V,
         past: car.off <= 0 && s < car.d - LEN - 24,
         side,
-        v: car.off > 0 ? V : car.v,
-        wide: HW,
-        // south of the track the body swings out on the bend, up to 14 more at the right edge
-        berth: HW + (side < 0 ? 14 + (CC[1] - y) * 0.09 : 20 + clamp((x - 240) * 0.07, 0, 16)),
+        v,
+        // the body swings out on the bends: north of the track on the left, south of it on the right, up to 14 at the edges
+        berth:
+          HW + Math.min(8, z * 0.4) + clamp((x - 240) * Math.sign(side) * 0.07, 0, 16) + (side < 0 ? 14 + (CC[1] - y) * 0.09 * Math.max(0, 1 - z / Z2) : 20),
         n: [-fyd(q) / n, 1 / n],
         at: car.off > 0 ? [-60, fy(-60)] : at(car.d),
       }
+    }
+    /**
+     * Must a bird at (x, y, z) be drawn after the streetcar? Only if the two may touch in the picture, and the bird is above the roof or
+     * on the viewer's side of the wall. The line of sight leans, so what counts is where it runs between the roof and the road.
+     */
+    const before = (x, y, z) => {
+      const k = (Z2 - z) / (CC[2] - z),
+        low = -z / (CC[2] - z),
+        wing = 26
+      let near = false
+      for (const m of M) {
+        if (!m.seen) continue
+        const [lx, ly] = local(m, x, y),
+          [ex, ey] = local(m, CC[0], CC[1]),
+          x1 = lx + (ex - lx) * k,
+          x2 = lx + (ex - lx) * low,
+          y1 = ly + (ey - ly) * k,
+          y2 = ly + (ey - ly) * low,
+          long = m.hl + GAP / 2
+        if (Math.min(x1, x2) > long + wing || Math.max(x1, x2) < -long - wing || Math.min(y1, y2) > HW + wing || Math.max(y1, y2) < -HW - wing) continue
+        if (z < Z2 && !(ly * ey > 0 && Math.abs(ly) >= HW) && !(lx * ex > 0 && Math.abs(lx) >= long && Math.abs(ex) > long)) return false
+        near = true
+      }
+      return near
     }
     const gap = (x, y) => {
       let best = [1e9, 1, 0]
@@ -943,6 +973,7 @@ export const KING_STREET = {
       glow: spill,
       asleep: () => n > 0.35,
       tram,
+      before,
       gap,
       raccoon() {
         measure()
@@ -950,22 +981,74 @@ export const KING_STREET = {
           c = coon.proj(coon.rig.ix.chest.at),
           keep = [{ x: c[0], y: c[1], r: (coon.show ? 46 : 38) * BIG }]
         if (cur) keep.push({ x: cur.p[0], y: cur.p[1], r: 30 * BIG })
-        return { x: g.x, y: g.y, vx: Math.cos(g.a) * g.v, vy: Math.sin(g.a) * g.v, busy: MEAL.includes(coon.st), keep }
+        // about to turn on its haunches, to sit up with what it has
+        const swing = coon.st === 'lift' && coon.hip ? { x: coon.hip[0], y: coon.hip[1], a: coon.hip[2], to: coon.face, r: coon.L + 16 } : null
+        return {
+          x: g.x,
+          y: g.y,
+          vx: Math.cos(g.a) * g.v,
+          vy: Math.sin(g.a) * g.v,
+          busy: MEAL.includes(coon.st),
+          keep,
+          to: cur && !coon.wait ? cur : null,
+          swing,
+        }
       },
       meal() {
         if (coon.cur && !coon.wait) return { x: coon.cur.p[0], y: coon.cur.p[1], r: 40 * BIG }
         const f = coon.food.find((f) => f.down && gap(f.p[0], f.p[1])[0] > 50)
         return f ? { x: f.p[0], y: f.p[1], r: 12 } : null
       },
-      /** Crumbs, and any food the raccoon hasn't got to. */
-      crumbs() {
-        const o = coon.litter.slice()
+      crumbs: () => coon.litter,
+      /** Whole pieces lying on the road: `free` until the raccoon comes for them. */
+      pieces() {
+        const o = []
         for (const f of coon.food)
-          if (f.down && (f !== coon.cur || coon.wait)) o.push(Object.assign((f.bait ??= { s: 0.5, r: f.e.half[1] * 0.8, food: f }), { x: f.p[0], y: f.p[1] }))
+          if (f.down && f !== coon.held) {
+            // and the last of a piece it is waiting to reach stays where it is
+            lie(f).free = f !== coon.cur || (coon.wait && f.bite < 3)
+            o.push(f.bait)
+          }
         return o
       },
+      /** Slide a piece over the road, and turn it. */
+      shove(c, dx, dy, turn) {
+        const f = c.food
+        f.p = [clamp(f.p[0] + dx, 24, W - 24), clamp(f.p[1] + dy, 20, H - 20), f.p[2]]
+        f.R = M3.mul(M3.euler(turn), f.R)
+        lie(f)
+      },
+      /** A peck at a piece where its edge is (x, y): crumbs, and after enough of them it is ready to come apart. The last of it wears away. */
+      peck(c, x, y) {
+        const f = c.food
+        coon.spill([x, y, c.z], f.i, coon.litter.length < 60 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0, 26)
+        f.pecked = (f.pecked || 0) + 1
+        if (f.bite > 2) {
+          const was = [c.x, c.y]
+          f.left = Math.max(0.5, 1 - f.pecked / 30)
+          lie(f)
+          this.shove(c, was[0] - c.x, was[1] - c.y, 0)
+        }
+        c.loose = f.pecked >= 15
+      },
+      /** The end comes off a piece: a bit for one bird to carry. After the third, that bit is all there was. */
+      tear(c) {
+        const f = c.food,
+          whole = f.bite > 2
+        coon.spill([c.x + c.ca * c.hx, c.y + c.sa * c.hx, c.z], f.i, 4, 24)
+        if (whole) coon.food.splice(coon.food.indexOf(f), 1)
+        else f.bite++
+        f.pecked = 0
+        c.loose = false
+        lie(f)
+        return coon.bit(f.i)
+      },
+      /** A bit goes to crumbs. */
+      crumble: (b, n) => coon.spill(b.at, b.i, n, 22),
+      /** Food to draw with the birds: all but what the raccoon holds. */
+      loose: () => coon.food.filter((f) => f !== coon.held),
+      item: (f) => coon.item(f),
       eat(c) {
-        if (c.food) return coon.spill([c.x, c.y, 2], c.food.i, coon.litter.length < 60 ? 1 : 0, 26)
         const i = coon.litter.indexOf(c)
         if (i >= 0) coon.litter.splice(i, 1)
       },
@@ -1169,6 +1252,7 @@ export const KING_STREET = {
       },
       over() {
         const SUN = D.sun
+        coon.S.fresh()
         sky?.low()
         coon.bits()
         flock.low()
@@ -1211,13 +1295,6 @@ export const KING_STREET = {
         E.points(pt)
       },
       top() {
-        const wire = (o) => {
-          const p = []
-          for (let x = 640; x >= -120; x -= 20) p.push(up(x, fy(x) + o, 148).slice(0, 2))
-          return p
-        }
-        line(wire(-1), 1.3, [0.03, 0.03, 0.035], 0.9)
-        line(wire(-153), 1.3, [0.03, 0.03, 0.035], 0.9)
         const m = M[2]
         if (m.seen) {
           const b1 = wd(m, -14, 0, Z2 + 4),
@@ -1233,7 +1310,15 @@ export const KING_STREET = {
           line([a, mix2(a, b), b], 2.2, [0.06, 0.06, 0.065])
           line([a2, mix2(a2, b2), b2], 2.2, [0.06, 0.06, 0.065])
         }
+        // no bird flies above the wires
         flock.high()
+        const wire = (o) => {
+          const p = []
+          for (let x = 640; x >= -120; x -= 20) p.push(up(x, fy(x) + o, 148).slice(0, 2))
+          return p
+        }
+        line(wire(-1), 1.3, [0.03, 0.03, 0.035], 0.9)
+        line(wire(-153), 1.3, [0.03, 0.03, 0.035], 0.9)
         sky?.high()
       },
     }

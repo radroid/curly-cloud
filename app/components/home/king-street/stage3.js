@@ -592,6 +592,10 @@ export class Stage3 {
     gl.disable(gl.BLEND)
     E.into(fb)
   }
+  /** A new picture. Its first draw() empties the depth buffer; the ones after it can still be hidden by what is already there. */
+  fresh() {
+    this.deep = false
+  }
   /** Draw items over fb with depth and antialiasing. Each item may set tint, lit, wm (1 above water, 2 below), wet, shells, dust... */
   draw(fb, items, common = {}) {
     const E = this.E,
@@ -609,7 +613,14 @@ export class Stage3 {
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LESS)
     gl.depthMask(true)
-    gl.clear(gl.DEPTH_BUFFER_BIT)
+    if (!this.deep) {
+      // all of it, even when only a part is being drawn
+      const cut = gl.isEnabled(gl.SCISSOR_TEST)
+      gl.disable(gl.SCISSOR_TEST)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      if (cut) gl.enable(gl.SCISSOR_TEST)
+      this.deep = true
+    }
     if (this.ms.n) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
     gl.frontFace(this.orbit ? gl.CW : gl.CW)
     const pr = E.prog('body3', VS_3D, FS_3D)
