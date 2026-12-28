@@ -1,5 +1,6 @@
 import { NOTE_KINDS, type Note, type NoteKind } from '@/content/notes'
 import { RESUME } from '@/content/resume'
+import { parseBlocks, parseInline } from './markdown'
 
 const FIELDS = ['title', 'kind', 'date', 'summary'] as const
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -12,11 +13,38 @@ const UNSUPPORTED: [RegExp, string][] = [
   [/^#{4,} /m, 'headings go down to ### only'],
   [/^[ \t]+(?:[-*]|\d+[.)])\s/m, "lists can't be nested"],
   [/!\[[^\]]*\]\(/, "pictures aren't supported yet"],
-  [/^\|/m, "tables aren't supported"],
+  [/^[ \t>]*(?::?-+:?[ \t]*)?\|/m, "tables aren't supported"],
   [/^(?:-{3,}|\*{3,})$/m, "divider lines aren't supported"],
   [/<\/?[a-z][^>]*>/i, "HTML isn't supported; put it in `code` if it's an example"],
-  [/\]\((?!https:\/\/|\/(?!\/))/, 'links must start with https:// or /'],
+  [/`/, 'code has to close: ` on the same line, or ``` on its own line, with only a language after the first'],
 ]
+
+// GitHub leaves these out of the rendered draft, so Raj would approve words he never saw.
+const HIDDEN: [RegExp, string][] = [
+  [/<[!?]/, "GitHub hides comments; delete it, or put it in `code` if it's an example"],
+  [/\[[^\]]+\]:/, 'GitHub hides lines like [name]: (link definitions, footnotes); write it in the text or delete it'],
+]
+
+// Marks still showing once the page has drawn everything it can.
+const LEFT_OVER: [RegExp, string][] = [
+  [/\]\(/, "links must start with https:// or /, have no brackets or spaces in the address, and can't sit inside bold or italics"],
+  [/`/, "code can't sit inside bold, italics or a link"],
+  [/\*\S|\S\*/, "a * would show; bold and italics can't be combined, and a real * goes in `code`"],
+  [/(?<!\w)_(?=\S).*\S_(?!\w)/, 'use *asterisks* for italics and bold, not underscores'],
+  [/~~/, "~~ isn't supported; use ``` for code blocks"],
+  [/\\/, 'a backslash would show; put it in `code`'],
+]
+
+// Only blocks GitHub ends at the same line: a stricter opening and closing line than markdown.ts needs.
+const CODE_BLOCK = /^```[\w+-]*\n(?:(?! {0,3}```).*\n)*```$/gm
+
+/** The words a reader sees outside code blocks, one line per block, with inline code masked. */
+function drawnText(body: string): string {
+  return parseBlocks(body)
+    .flatMap((b) => (b.type === 'code' ? [] : b.type === 'list' ? b.items : [b.text]))
+    .map((text) => parseInline(text).map((p) => (p.type === 'code' ? 'code' : p.text)).join(''))
+    .join('\n')
+}
 
 export type ParsedNote = { ok: true; note: Note } | { ok: false; errors: string[] }
 
@@ -37,7 +65,10 @@ export function parseNote(file: string, text: string): ParsedNote {
     const pair = /^(\w+):\s*(.*)$/.exec(line)
     if (!pair) errors.push(`${file}: can't read the header line "${line}"`)
     else if (!(FIELDS as readonly string[]).includes(pair[1])) errors.push(`${file}: "${pair[1]}" isn't a header field (${FIELDS.join(', ')})`)
-    else fields[pair[1]] = pair[2].trim().replace(/^(["'])(.*)\1$/, '$2')
+    else {
+      if (/^[^"'].*\s#/.test(pair[2])) errors.push(`${file}: GitHub hides what follows " #" in "${pair[1]}"; put the value in quotes`)
+      fields[pair[1]] = pair[2].trim().replace(/^(["'])(.*)\1$/, '$2')
+    }
   }
   const body = m[2].trim()
 
@@ -52,8 +83,10 @@ export function parseNote(file: string, text: string): ParsedNote {
   // Contact details other than the resume's address don't belong on a public page.
   if ((text.match(/[\w.+-]+@[\w-]+\.\w+/g) ?? []).some((e) => e !== RESUME.email)) errors.push(`${file}: has an email address`)
   if (/\d(?:[\s().-]{0,2}\d){9,}/.test(text)) errors.push(`${file}: has what looks like a phone number`)
-  const prose = body.replace(/^```[\s\S]*?^```/gm, '').replace(/`[^`\n]+`/g, '')
-  for (const [pattern, why] of UNSUPPORTED) if (pattern.test(prose)) errors.push(`${file}: ${why}`)
+  const prose = body.replace(CODE_BLOCK, '').replace(/`[^`\n]+`/g, 'code')
+  for (const [pattern, why] of [...UNSUPPORTED, ...HIDDEN]) if (pattern.test(prose)) errors.push(`${file}: ${why}`)
+  const drawn = drawnText(body)
+  for (const [pattern, why] of LEFT_OVER) if (pattern.test(drawn)) errors.push(`${file}: ${why}`)
 
   if (errors.length) return { ok: false, errors }
   return { ok: true, note: { slug, title: fields.title, kind: fields.kind as NoteKind, date: fields.date, summary: fields.summary, body } }
