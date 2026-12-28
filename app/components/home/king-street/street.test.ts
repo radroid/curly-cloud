@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Engine, H, W, rng } from './engine'
+import { fetchGong } from './gong'
 import { SIZE, dress } from './pigeon-kinds'
 import { KING_STREET } from './street'
 import { LOOKS, weather } from './weather'
@@ -88,7 +89,7 @@ function gap({ coon, M }: any): number {
 }
 
 /**
- * The street, with a visitor who throws food at random every `every` seconds: if a tap gets them a honk or a look instead, they try
+ * The street, with a visitor who throws food at random every `every` seconds: if a tap gets them the gong or a look instead, they try
  * somewhere else a second later. Returns what the scene did over `minutes`.
  */
 function watch({ minutes, every, dark, look }: { minutes: number; every: number; dark: boolean; look: Look }) {
@@ -147,7 +148,7 @@ describe('King Street', () => {
 })
 
 describe('a tap', () => {
-  it.each([{ dark: false }, { dark: true }])('on the streetcar, or where food would meet it, honks and throws nothing (dark: $dark)', ({ dark }) => {
+  it.each([{ dark: false }, { dark: true }])('on the streetcar, or where food would meet it, sounds the gong and throws nothing (dark: $dark)', ({ dark }) => {
     const sc = street({ dark })
     const { coon, car, M } = sc
     const seen = { onIt: 0, thrown: 0, fedFromOnIt: 0, unanswered: 0, met: 0 }
@@ -255,33 +256,38 @@ describe('the raccoon', () => {
   })
 })
 
-describe('the horn', () => {
-  it('answers a tap on the streetcar, once in 0.7 s, and is not set up before that', async () => {
+describe('the gong', () => {
+  it('answers a tap on the streetcar, once in 0.7 s, is not set up before that, and rests only when the last one has rung out', async () => {
     vi.useFakeTimers({ toFake: ['performance'] })
+    const played: { onended(): void }[] = []
     let contexts = 0
-    let notes = 0
-    const param = { setValueAtTime() {}, linearRampToValueAtTime() {} }
-    const node = (extra = {}) => ({ connect: (to: unknown) => to, frequency: {}, Q: {}, gain: param, ...extra })
+    let resting = 0
+    vi.stubGlobal('fetch', async () => new Response(new ArrayBuffer(8)))
     vi.stubGlobal(
       'AudioContext',
       class {
-        currentTime = 0
-        destination = node()
         constructor() {
           contexts++
+          vi.advanceTimersByTime(450) // a slow device
         }
+        decodeAudioData = async () => ({})
         resume = async () => {}
-        suspend = async () => {}
-        createGain = () => node()
-        createBiquadFilter = () => node()
-        createOscillator = () => node({ start: () => notes++, stop() {} })
+        suspend = async () => void resting++
+        createBufferSource = () => ({
+          onended() {},
+          connect() {},
+          start() {
+            played.push(this)
+          },
+        })
       },
     )
+    fetchGong()
     const sc = street()
     const { car, coon, M } = sc
-    const honks = async () => {
-      await Promise.resolve()
-      return notes / 2
+    const heard = async () => {
+      await new Promise((r) => setTimeout(r))
+      return [contexts, played.length]
     }
     const tapIt = () => sc.E.sc.tap(M[0].x, M[0].y)
     // a streetcar waits for a raccoon that eats on the rails, and then flashes its lamps at it by itself, without a sound
@@ -289,15 +295,19 @@ describe('the horn', () => {
     sc.E.sc.tap(330, 150)
     expect(sc.run(60, () => car.lamp > 0)).toBe(true)
     expect([coon.nf, car.v, coon.hold]).toEqual([1, 0, true])
-    expect([contexts, await honks()]).toEqual([0, 0])
+    expect(await heard()).toEqual([0, 0])
     tapIt()
-    expect([contexts, await honks()]).toEqual([1, 1])
-    vi.advanceTimersByTime(500)
+    expect(await heard()).toEqual([1, 1])
+    vi.advanceTimersByTime(200)
     tapIt()
-    expect(await honks()).toBe(1)
+    expect(await heard()).toEqual([1, 1])
     vi.advanceTimersByTime(300)
     tapIt()
-    expect([contexts, await honks()]).toEqual([1, 2])
+    expect(await heard()).toEqual([1, 2])
+    played[0].onended()
+    expect(resting).toBe(0)
+    played[1].onended()
+    expect(resting).toBe(1)
   })
 })
 

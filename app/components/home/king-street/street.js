@@ -2,7 +2,7 @@ import { DAY, FS_CONCRETE, FS_DAYLIT, FS_SNOW, NIGHT, RAILS, ground } from './ro
 import { FB2, N2, bake, cvs, flatHeight, mixc, relief, rnd, ss } from './paint'
 import { H, TAU, W, clamp, ease, mix, ribbon, rng } from './engine'
 import { BIG, Coon3, lie } from './raccoon'
-import { horn } from './horn'
+import { gong } from './gong'
 import { Flock3 } from './pigeons'
 import { LOOKS, weather } from './weather'
 import { M3 } from './stage3'
@@ -925,9 +925,9 @@ export const KING_STREET = {
     /** The lamps flash twice. */
     const flash = () => (car.lamp % 0.55 > 0.2 ? 1 : 0)
     /** What a visitor gets for tapping the streetcar. When the scene rings by itself it is silent. */
-    const honk = () => {
+    const clang = () => {
       ring()
-      horn()
+      gong()
     }
     /** Could a piece of food be at (x, y, z), t seconds from now, and be seen clear of the streetcar? */
     const free = (x, y, z, t) => {
@@ -1210,9 +1210,9 @@ export const KING_STREET = {
         if (!over(x, y)) flock.scare(x, y, 34)
       },
       tap(x, y) {
-        if (!car.off && over(x, y)) return honk()
+        if (!car.off && over(x, y)) return clang()
         if (coon.near(x, y)) return coon.startle()
-        if (!coon.toss(clamp(x, 26, W - 26), clamp(y, 22, H - 22), free)) return honk()
+        if (!coon.toss(clamp(x, 26, W - 26), clamp(y, 22, H - 22), free)) return clang()
         coon.watch(x, y)
         if (flock.b.some((b) => b.st === 'walk' && Math.hypot(b.x - x, b.y - y) < 26)) flock.scare(x, y, 70, 0.6)
       },
@@ -1332,7 +1332,7 @@ export const KING_STREET = {
         for (let i = M.length - 1; i > 0; i--) if (M[i].seen || M[i - 1].seen) E.mesh(bell(M[i - 1], M[i]), BL, { u_bump: 0.8, u_spec: 0.25 })
         const lit = flash(),
           pt = []
-        // a honk shows wherever you look: the side lamps flash along its whole length
+        // it shows wherever you look: the side lamps flash along its whole length
         if (lit)
           for (const m of M)
             if (m.seen)

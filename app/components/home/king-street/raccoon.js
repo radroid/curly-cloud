@@ -1224,10 +1224,6 @@ export class Coon3 {
       )
     }
   }
-  /** The food in its hands. */
-  get held() {
-    return this.cur && (this.hold || this.st === 'feel') ? this.cur : null
-  }
   /** A piece of food, or a bit of one, ready to draw. `left` is how much of its last stage the pigeons have left. */
   item(f) {
     return { m: this.FM[f.i], mats: rigid(f.R, f.p, Math.max(0.01, f.sc * (f.left ?? 1) * FS)), group: 's' + Math.min(3, f.bite), lit: f.lit, glow: f.glow }
