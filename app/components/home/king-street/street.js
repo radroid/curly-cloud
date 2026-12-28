@@ -617,8 +617,9 @@ export const KING_STREET = {
         const k = clamp((s - tab[a][2]) / (tab[b][2] - tab[a][2]), 0, 1)
         return [mix(tab[a][0], tab[b][0], k), mix(tab[a][1], tab[b][1], k)]
       }
-    // the car: d is how far along the track its front is
-    const IN = sAt(-40),
+    // the car: d is how far along the track its front is. It sets out from FAR, so that its headlights come first, and shows from IN.
+    const FAR = sAt(-700),
+      IN = sAt(-40),
       LINE = sAt(243),
       OUT = sAt(W + 90) + LEN,
       V = 155,
@@ -930,7 +931,7 @@ export const KING_STREET = {
     }
     /** Could a piece of food be at (x, y, z), t seconds from now, and be seen clear of the streetcar? */
     const free = (x, y, z, t) => {
-      const [d, v] = car.off > 0 ? [IN - car.off * V, V] : [car.d, car.v],
+      const [d, v] = car.off > 0 ? [FAR - car.off * V, V] : [car.d, car.v],
         [px, py] = up(x, y, z)
       return !over(px, py, 18, lay(d + Math.min(V * t, v * t + 22 * t * t), ghost))
     }
@@ -957,7 +958,7 @@ export const KING_STREET = {
     const tram = (x, y, z = 0) => {
       const [q, side] = onTrack(x, y),
         s = sAt(q),
-        front = car.off > 0 ? IN - car.off * V : car.d,
+        front = car.off > 0 ? FAR - car.off * V : car.d,
         ahead = s - front,
         v = car.off > 0 ? V : car.v,
         // it picks up speed on the way: 44 a second, until it is at its usual pace
@@ -973,7 +974,7 @@ export const KING_STREET = {
         berth:
           HW + Math.min(8, z * 0.4) + clamp((x - 240) * Math.sign(side) * 0.07, 0, 16) + (side < 0 ? 14 + (CC[1] - y) * 0.09 * Math.max(0, 1 - z / Z2) : 20),
         n: [-fyd(q) / n, 1 / n],
-        at: car.off > 0 ? [-60, fy(-60)] : at(car.d),
+        at: at(car.off > 0 ? IN : Math.max(IN, car.d)),
       }
     }
     /**
@@ -1109,16 +1110,20 @@ export const KING_STREET = {
         coon.crumbs.push({ p: [c.x, c.y, 4], v: [Math.cos(a) * 34, Math.sin(a) * 34, 62], s: c.s * 0.75, c: c.c })
       },
     })
+    /** The front section as it comes into the picture. */
+    const DOOR = { ...lay(IN, ghost)[0] }
     const aim = () => {
-      const h = M[0],
+      // out of the picture the headlights come straight on, whatever the bends in the track there
+      const far = Math.max(0, IN - car.d),
+        h = far ? DOOR : M[0],
         t = M[M.length - 1]
       NT.u_win = on
-      const [x, y] = [h.x + h.c * (h.hl + 22), h.y + h.n * (h.hl + 22)]
+      const [x, y] = [h.x + h.c * (h.hl + 22 - far), h.y + h.n * (h.hl + 22 - far)]
       NT.u_hb[0] = x
       NT.u_hb[1] = y
       NT.u_hd[0] = h.c
       NT.u_hd[1] = h.n
-      NT.u_hb[3] = car.off > 0 || x > W + 20 || x < -330 ? 0 : (0.72 + 1.1 * flash()) * on
+      NT.u_hb[3] = car.off > 0 || x > W + 20 ? 0 : (0.72 + 1.1 * flash()) * on * ss(-690, -420, x)
       const tx = t.x + t.c * (t.hl + 14),
         ty = t.y + t.n * (t.hl + 14)
       NT.u_tl = tx > -90 && tx < W + 90 && !car.off ? [tx, ty, (0.1 + 0.2 * car.brake) * on, 1] : [0, 0, 0, 0]
@@ -1196,6 +1201,7 @@ export const KING_STREET = {
       coon,
       flock,
       M,
+      beam,
       hover(x, y) {
         coon.watch(x, y)
       },
@@ -1234,9 +1240,8 @@ export const KING_STREET = {
         }
         if (car.off > 0) {
           car.off -= dt
-          if (car.off <= 0 && inWay && Math.min(...along) - AHEAD - IN < room(V) + 24) car.off = 0.5
           if (car.off <= 0) {
-            car.d = IN
+            car.d = FAR
             car.v = V
             car.off = 0
           }
@@ -1250,15 +1255,15 @@ export const KING_STREET = {
           car.brake += ((car.v < was - 0.02 || car.v === 0 ? 1 : 0) - car.brake) * ease(dt, 9)
           car.d += car.v * dt
           car.held = car.v === 0 ? car.held + dt : 0
-          if (car.held > 4.2 && inWay && coon.st !== 'carry' && coon.st !== 'flee' && coon.st !== 'roam') {
+          if (car.held > 4.2 && car.d > IN && inWay && coon.st !== 'carry' && coon.st !== 'flee' && coon.st !== 'roam') {
             ring()
             car.held = 0
           }
-          if (car.held > 8 && inWay && coon.st === 'roam') {
+          if (car.held > 8 && car.d > IN && inWay && coon.st === 'roam') {
             ring()
             car.held = 0
           }
-          if (car.d > OUT) car.off = rnd(8, 13)
+          if (car.d > OUT) car.off = rnd(4, 9)
         }
         const { x, y, v } = coon.g,
           there = coon.st === 'roam' && !coon.idle && !coon.wait && v < 3 && Math.hypot(coon.to[0] - x, coon.to[1] - y) < 11

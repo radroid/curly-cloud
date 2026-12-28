@@ -189,6 +189,26 @@ describe('a tap', () => {
   })
 })
 
+describe('the headlights', () => {
+  it('light the road before the streetcar is in the picture, brighter and brighter, and never all at once', () => {
+    const { run, car, M, beam } = street({ dark: true })
+    const front = (): number => M[0].x + M[0].c * (M[0].hl + 22)
+    let was = 0
+    let jump = 0
+    let ahead = 0
+    run(120, () => {
+      const lit = beam(30, 190)
+      if (car.lamp === 0 && front() < 0) {
+        jump = Math.max(jump, Math.abs(lit - was))
+        if (car.off <= 0 && front() < -60) ahead = Math.max(ahead, lit)
+      }
+      was = lit
+    })
+    expect(ahead).toBeGreaterThan(0.3)
+    expect(jump).toBeLessThan(0.05)
+  })
+})
+
 describe('food on the tracks', () => {
   it('is crushed to crumbs if it lies on a rail, and passes under the streetcar whole if it lies between them', () => {
     const sc = street()
@@ -265,7 +285,7 @@ describe('the horn', () => {
     }
     const tapIt = () => sc.E.sc.tap(M[0].x, M[0].y)
     // a streetcar waits for a raccoon that eats on the rails, and then flashes its lamps at it by itself, without a sound
-    expect(sc.run(90, () => car.off > 6 && !coon.near(330, 150))).toBe(true)
+    expect(sc.run(90, () => car.off > 1.8 && !coon.near(330, 150))).toBe(true)
     sc.E.sc.tap(330, 150)
     expect(sc.run(60, () => car.lamp > 0)).toBe(true)
     expect([coon.nf, car.v, coon.hold]).toEqual([1, 0, true])
