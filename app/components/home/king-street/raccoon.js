@@ -80,6 +80,19 @@ const POSES = {
   tall: { z: 17, p: 1.08, sp: 0.16, ch: -0.04, nk: -0.3, hd: -0.78 },
 }
 const PK = ['z', 'p', 'sp', 'ch', 'nk', 'hd']
+/** Balls that fill it out, fur included: bone, x and z in the bind pose, radius. */
+const BODY = [
+  ['hip', -18, 19, 14],
+  ['spine', -5, 19, 14],
+  ['chest', 8, 18, 12],
+  ['head', 26, 22, 12],
+  ['head', 36, 18, 7],
+  ['tail1', -30, 17, 9],
+  ['tail2', -37, 16.5, 9],
+  ['tail3', -43, 15, 9],
+  ['tail4', -50, 13.5, 9],
+  ['tail5', -56, 12.5, 9],
+]
 
 export class Coon3 {
   constructor(E, o) {
@@ -186,10 +199,12 @@ export class Coon3 {
   near(x, y) {
     return Math.min(...this.sp.p.slice(0, 18).map((q) => Math.hypot(q[0] - x, q[1] - y))) < 14 * BIG
   }
-  shoo(x, y) {
+  /** Off along `way`, a list of points: with the food if it has hold of it. */
+  shoo(way, take = this.hold) {
     this.stare = 0
-    this.away = [x, y]
-    if (this.hold && this.cur) this.set('carry')
+    this.round = 0
+    this.away = way
+    if (take && this.cur) this.set('carry')
     else {
       this.cur = null
       this.fear = 2.5
@@ -215,51 +230,87 @@ export class Coon3 {
   get hold() {
     return this.st === 'lift' || this.st === 'eat' || this.st === 'carry'
   }
-  /** Lob a piece of food from the near kerb so that, after its bounces, it comes to rest at (x, y). */
-  toss(x, y) {
-    if (this.food.length > 5) {
-      const i = this.food.findIndex((f) => f !== this.cur)
-      this.food.splice(i, 1)
-    }
-    const i = this.nf++ % 4,
-      e = EAT[MENU[i]],
-      D = clamp(H + 30 - y, 60, 320),
-      T = 0.5 + D / 520,
-      z0 = 58,
-      v = D / T,
-      pts = hullOf(e.half)
-    for (let n = 0; n < 14; n++) {
-      // throw it a few different ways and keep one that lands face up and does not balance on its end
-      const h = -Math.PI / 2 + rnd(-0.35, 0.35),
-        a = rnd(0, TAU),
-        w = [rnd(-6, 6), rnd(-6, 6), rnd(-4, 4)],
-        b = () =>
-          new Body3({
-            pts,
-            half: e.half,
-            p: [0, 0, z0],
-            v: [Math.cos(h) * v, Math.sin(h) * v, (GRAV * T) / 2 - z0 / T],
-            R: M3.euler(a, 0, 0),
-            w: w.slice(),
-            g: GRAV,
-            e: 0.05,
-            mu: 0.7,
-          }),
-        t = b()
-      let end = 0,
-        hit = 0
-      for (let j = 0; j < 600 && !t.sleep; j++) {
-        plop(t)
-        hit ||= t.hit
-        if (hit && Math.abs(t.R[6]) > 0.7) end++
+  /** The food in its hands or its mouth. */
+  get held() {
+    return this.cur && (this.hold || this.st === 'feel') ? this.cur : null
+  }
+  /** Circles that cover it as it is drawn, tail, feet and held food too: [x, y, r]. */
+  shape() {
+    const o = [],
+      { k, held } = this,
+      put = (p, r) => {
+        const [x, y] = this.proj(p)
+        o.push([x, y, r])
       }
-      if ((t.R[8] < 0.8 || end > 12) && n < 13) continue
-      const B = b()
-      B.p[0] += x - t.p[0]
-      B.p[1] += y - t.p[1]
-      this.food.push({ i, e, B, p: B.p, R: B.R, bite: 0, hit: false, down: false, sc: 1, lit: 1 })
-      return
+    for (const [b, x, z, r] of BODY) put(this.rig.pt(b, [x, 0, z]), r * k)
+    for (const l of this.legs) {
+      put(this.rig.pt(l.end + l.q, l.front ? [14, 7 * l.s, 1] : [-14, 9 * l.s, 1]), (l.front ? 6 : 8) * k)
+      put(this.rig.ix[l.lo + l.q].at, 5 * k)
     }
+    if (held) put(held.p, 10)
+    return o
+  }
+  /**
+   * Lob a piece of food so that, after its bounces, it comes to rest at (x, y): from the near kerb, or from the far one if something
+   * is in the way. `free(x, y, z, t)` says whether food can be there t seconds from now. False if there is no way to throw it.
+   */
+  toss(x, y, free = () => true) {
+    const i = this.nf % 4,
+      e = EAT[MENU[i]],
+      z0 = 58,
+      pts = hullOf(e.half)
+    for (const side of [1, -1]) {
+      const D = clamp(side > 0 ? H + 30 - y : y + 30, 60, 320),
+        T = 0.5 + D / 520,
+        up = (GRAV * T) / 2 - z0 / T
+      for (let n = 0; n < 14; n++) {
+        // throw it a few different ways and keep one that lands face up and does not balance on its end
+        const h = (-Math.PI / 2) * side + rnd(-0.35, 0.35),
+          c = (Math.cos(h) * D) / T,
+          s = (Math.sin(h) * D) / T,
+          a = rnd(0, TAU),
+          w = [rnd(-6, 6), rnd(-6, 6), rnd(-4, 4)]
+        let ok = true
+        // all the way there, and for a moment on the road
+        for (let t = 0; ok && t < T + 0.4; t += 0.08) {
+          const b = Math.min(0, t - T)
+          ok = free(x + c * b, y + s * b, t < T ? z0 + up * t - (GRAV * t * t) / 2 : 0, t)
+        }
+        if (!ok) continue
+        const b = () => new Body3({ pts, half: e.half, p: [0, 0, z0], v: [c, s, up], R: M3.euler(a, 0, 0), w: w.slice(), g: GRAV, e: 0.05, mu: 0.7 }),
+          t = b()
+        let end = 0,
+          hit = 0
+        for (let j = 0; j < 600 && !t.sleep; j++) {
+          plop(t)
+          hit ||= t.hit
+          if (hit && Math.abs(t.R[6]) > 0.7) end++
+        }
+        if ((t.R[8] < 0.8 || end > 12) && n < 13) continue
+        const B = b()
+        B.p[0] += x - t.p[0]
+        B.p[1] += y - t.p[1]
+        if (this.food.length > 5)
+          this.food.splice(
+            this.food.findIndex((f) => f !== this.cur),
+            1,
+          )
+        this.food.push({ i, e, B, p: B.p, R: B.R, bite: 0, hit: false, down: false, sc: 1, lit: 1 })
+        this.nf++
+        return true
+      }
+    }
+    return false
+  }
+  /** A wheel has gone over it: nothing left but crumbs. */
+  crush(f) {
+    this.food.splice(this.food.indexOf(f), 1)
+    this.spill([f.p[0], f.p[1], 1], f.i, 16, 30, 0, 0, 10)
+    if (f !== this.cur) return
+    this.cur = null
+    this.to = [this.g.x, this.g.y]
+    this.rest = 1.5
+    this.set('roam')
   }
   fall(f, dt) {
     f.acc = (f.acc || 0) + dt
@@ -298,7 +349,8 @@ export class Coon3 {
 
   // ---- the frame
   step(dt) {
-    const { E, o, g, K, food } = this
+    const { E, o, g, K, food } = this,
+      was = [g.x, g.y]
     this.tm += dt
     this.t += dt
     this.stare = Math.max(0, this.stare - dt)
@@ -356,7 +408,7 @@ export class Coon3 {
         stop()
         if (this.idleT <= 0) this.idle = ''
       } else if (this.rest < 0) {
-        if (Math.random() < 0.45 && !this.out) {
+        if (Math.random() < 0.45 && !this.out && (!o.room || o.room(...this.sp.at(this.sp.p, UX(-15)).slice(0, 2), g.a))) {
           this.idle = Math.random() < 0.6 ? 'tall' : 'scratch'
           this.idleT = rnd(2.2, 3.4)
           this.rest = 0.6
@@ -381,8 +433,7 @@ export class Coon3 {
     } else if (st === 'flee') {
       this.wy *= 1 - ease(dt, 5)
       pose = 'walk'
-      steer(g, ...this.away, dt, { v: 150 * K, turn: 3.6, acc: 6 })
-      if (Math.hypot(this.away[0] - g.x, this.away[1] - g.y) < 10 || this.tm > 5) {
+      if (this.leave(dt, { v: 150 * K, turn: 3.6, acc: 6 }) || this.tm > 5) {
         this.away = null
         this.to = [g.x, g.y]
         this.rest = 1.5
@@ -450,12 +501,9 @@ export class Coon3 {
     } else if (st === 'carry') {
       pose = 'walk'
       this.wy *= 1 - ease(dt, 4)
-      const t = this.away || [g.x, g.y]
-      if (Math.hypot(t[0] - g.x, t[1] - g.y) > 10 && this.tm < 9) steer(g, ...t, dt, { v: 128 * K, turn: 3.4, acc: 4 })
-      else {
+      if (this.leave(dt, { v: 128 * K, turn: 3.4, acc: 4 }) || this.tm > 9) {
         stop()
         if (g.v < 9) {
-          this.away = null
           this.hipSet()
           this.pick(f)
         }
@@ -490,31 +538,13 @@ export class Coon3 {
     }
     if (planted || seated) this.fromHip(dt)
     else {
+      o.keep?.(g, ...was)
       this.hip = null
       this.sp.follow(g.x, g.y, g.a)
+      const y = o.aside?.(this.sp.p, g.v * dt) || 0
+      g.y += y
+      for (const p of this.sp.p) p[1] += y
     }
-    if (o.push) {
-      let b = null
-      for (let i = 0; i < 28; i += 3) {
-        const q = o.push(...this.sp.p[i])
-        if (q && (!b || q[2] > b[2])) b = q
-      }
-      if (b) {
-        const m = Math.min(1, ((40 + b[2] * 24) * dt) / b[2]),
-          x = b[0] * m,
-          y = b[1] * m
-        for (const p of this.sp.p) {
-          p[0] += x
-          p[1] += y
-        }
-        g.x += x
-        g.y += y
-        if (this.hip) {
-          this.hip[0] += x
-          this.hip[1] += y
-        }
-      }
-    } // give a passing streetcar room
     this.seat += ((seated ? 1 : 0) - this.seat) * ease(dt, 5.5)
     this.show = (this.st === 'lift' && this.tm > 0.2) || this.st === 'eat' || this.st === 'lick' ? 1 : 0
     this.lean += (this.show - this.lean) * ease(dt, 2.6)
@@ -525,6 +555,22 @@ export class Coon3 {
       r = pose === 'sit' || pose === 'tall' ? 5.2 : pose === 'alert' ? 11 : 7
     for (const q of PK) this.P[q] += (T[q] - this.P[q]) * ease(dt, r)
     this.solve(dt)
+  }
+  /** One step along the way out. True once it is there. */
+  leave(dt, pace) {
+    const { g, away, o } = this
+    if (away.length && Math.hypot(away[0][0] - g.x, away[0][1] - g.y) < 12 * away.length) away.shift()
+    if (!away.length) return true
+    let [x, y] = away[0]
+    if (this.out && Math.abs(wrap(Math.atan2(y - g.y, x - g.x) - g.a)) > 1.6) {
+      // turning right round in front of a streetcar: not by way of facing it
+      const [cx, cy] = o.traffic()
+      this.round ||= wrap(Math.atan2(cy - g.y, cx - g.x) - g.a) > 0 ? -1.5 : 1.5
+      x = g.x + Math.cos(g.a + this.round) * 50
+      y = g.y + Math.sin(g.a + this.round) * 50
+    } else this.round = 0
+    steer(g, x, y, dt, pace)
+    return false
   }
   hipSet() {
     const [x, y] = this.sp.at(this.sp.p, UX(-15)),
@@ -559,10 +605,11 @@ export class Coon3 {
     g.v = 0
     g.w = 0
   }
-  /** Take hold of it and choose which way to sit: toward the viewer, if there is room. */
+  /** Take hold of it and choose which way to sit: toward the viewer, if there is room. If there is none at all, take it somewhere else first. */
   pick(f) {
     const [x, y, a] = this.hip,
-      U = M3.euler(-a, 0, 0)
+      U = M3.euler(-a, 0, 0),
+      { room } = this.o
     f.from = [M3.v(U, V3.sub(f.p, [x, y, 0])), M3.mul(U, f.R), 0] // as the hips see it, so it comes round with them
     f.B = null
     f.down = true
@@ -570,22 +617,15 @@ export class Coon3 {
     this.tau = 0
     let best = null
     for (let i = -8; i <= 8; i++) {
-      const q = a + (i * Math.PI) / 8,
-        w = wrap(q - 2.2),
-        ok =
-          !this.o.room ||
-          [0.34, 0.67, 1].every((u) =>
-            u < 1
-              ? !this.o.clear ||
-                [0.5, 1].every((v) =>
-                  this.o.clear(x + Math.cos(a + ((i * Math.PI) / 8) * u) * this.L * v, y + Math.sin(a + ((i * Math.PI) / 8) * u) * this.L * v),
-                )
-              : this.o.room(x, y, q, this.L),
-          ),
+      const by = (i * Math.PI) / 8,
+        w = wrap(a + by - 2.2),
+        ok = !room || [0.34, 0.67, 1].every((u) => room(x, y, a + by * u, true)),
         c = Math.abs(w) * (w > 0 ? 1.5 : 1) + Math.abs(i) * 0.09 + (ok ? 0 : 50)
-      if (!best || c < best[0]) best = [c, q]
+      if (!best || c < best[0]) best = [c, a + by]
     }
-    this.face = best[0] > 40 ? a : best[1]
+    this.moved = best[0] > 40 ? (this.moved || 0) + 1 : 0
+    if (this.moved % 4) return this.shoo(this.o.haven(), true)
+    this.face = best[1]
     this.side = Math.random() < 0.5 ? 1 : -1
     this.set('lift')
   }

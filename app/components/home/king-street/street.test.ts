@@ -32,6 +32,7 @@ beforeEach(() => {
   vi.spyOn(Math, 'random').mockImplementation(rng(7))
 })
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -57,15 +58,58 @@ function street({ dark = false, look = 'clear' as Look } = {}) {
   return { E, run, ...E.sc } as any
 }
 
-/** The street, with a visitor who taps at random every `every` seconds. Returns what the scene did over `minutes`. */
+/** How far (x, y) in the picture is from the streetcar as it is drawn, from the foot of its sides to the roof that leans out over them. */
+const fromStreetcar = (M: any[], x: number, y: number): number =>
+  Math.min(
+    ...M.filter((m) => m.seen).flatMap((m) =>
+      [8, 74].map((z) => {
+        const k = 1000 / (1000 - z)
+        const dx = 240 + (x - 240) / k - m.x
+        const dy = 430 + (y - 430) / k - m.y
+        return Math.max(Math.abs(dx * m.c + dy * m.n) - m.hl - 17, Math.abs(-dx * m.n + dy * m.c) - 55) * k
+      }),
+    ),
+  )
+
+/** Where a thing `z` above the road at (x, y) is in the picture. */
+const drawn = ([x, y, z]: number[]): [number, number] => [240 + ((x - 240) * 1000) / (1000 - z), 430 + ((y - 430) * 1000) / (1000 - z)]
+
+/** How far apart the raccoon and the streetcar are in the picture, from its nose to the tip of its tail and the food it holds. */
+function gap({ coon, M }: any): number {
+  const body = [
+    ['head', 36, 18, 6],
+    ['chest', 8, 18, 10],
+    ['hip', -18, 19, 12],
+    ['tail3', -43, 15, 8],
+    ['tail5', -58, 12, 6],
+  ].map(([bone, x, z, r]: any) => [...coon.proj(coon.rig.pt(bone, [x, 0, z])), r * coon.k])
+  if (coon.cur && ['feel', 'lift', 'eat', 'carry'].includes(coon.st)) body.push([...coon.proj(coon.cur.p), 8])
+  return Math.min(...body.map(([x, y, r]) => fromStreetcar(M, x, y) - r))
+}
+
+/**
+ * The street, with a visitor who throws food at random every `every` seconds: if a tap gets them a honk or a look instead, they try
+ * somewhere else a second later. Returns what the scene did over `minutes`.
+ */
 function watch({ minutes, every, dark, look }: { minutes: number; every: number; dark: boolean; look: Look }) {
   const { E, run, car, coon, flock, M } = street({ dark, look })
-  const seen = { touching: 0, passes: 0, longestStop: 0, eaten: 0, pigeonsOnRaccoon: 0 }
+  const seen = { touching: 0, passes: 0, longestStop: 0, eaten: 0, pigeonsOnRaccoon: 0, closest: Infinity, shoved: 0 }
   let stop = 0
+  let due = 0
+  let seat: number[] | null = null
   let away = car.off > 0
   let i = 0
   run(minutes * 60, () => {
-    if (i++ % Math.round(every / dt) === 0) E.sc.tap(30 + Math.random() * (W - 60), 30 + Math.random() * (H - 60))
+    if ((due -= dt) <= 0) {
+      const thrown = coon.nf
+      E.sc.tap(30 + Math.random() * (W - 60), 30 + Math.random() * (H - 60))
+      due = coon.nf > thrown ? every : 1
+    }
+    if (car.off <= 0 && i++ % 3 === 0) seen.closest = Math.min(seen.closest, gap({ coon, M }))
+    // Sitting down, it stays where it sat.
+    const sits = coon.hip && ['lift', 'eat', 'lick'].includes(coon.st) ? coon.hip.slice(0, 2) : null
+    if (seat && sits && Math.hypot(sits[0] - seat[0], sits[1] - seat[1]) > 0.5) seen.shoved++
+    seat = sits
     for (const f of coon.food) if (f.bite > 0 && !f.counted) ((f.counted = true), seen.eaten++)
     // Every point along the raccoon, nose to tail, against every section of the streetcar's body.
     const spine: [number, number][] = coon.sp.p
@@ -92,10 +136,148 @@ describe('King Street', () => {
   ])('nothing runs into the raccoon, and the streetcar never waits for good ($look, $every s between taps, dark: $dark)', (visit) => {
     const seen = watch(visit)
     expect(seen.touching).toBe(0)
+    // as it is drawn: neither under the edge of the roof, nor so near that they seem to touch
+    expect(seen.closest).toBeGreaterThan(8)
+    expect(seen.shoved).toBe(0)
     expect(seen.pigeonsOnRaccoon).toBe(0)
     expect(seen.longestStop).toBeLessThan(40)
     expect(seen.passes).toBeGreaterThan(visit.minutes)
     expect(seen.eaten).toBeGreaterThan(visit.minutes)
+  })
+})
+
+describe('a tap', () => {
+  it.each([{ dark: false }, { dark: true }])('on the streetcar, or where food would meet it, honks and throws nothing (dark: $dark)', ({ dark }) => {
+    const sc = street({ dark })
+    const { coon, car, M } = sc
+    const seen = { onIt: 0, thrown: 0, fedFromOnIt: 0, unanswered: 0, met: 0 }
+    let i = 0
+    sc.run(600, () => {
+      if (++i % 100 === 0) {
+        const [x, y] = [30 + Math.random() * (W - 60), 30 + Math.random() * (H - 60)]
+        const onIt = car.off <= 0 && fromStreetcar(M, x, y) < 0
+        const thrown = coon.nf
+        const near = coon.near(x, y)
+        car.lamp = 0
+        sc.E.sc.tap(x, y)
+        seen.onIt += +onIt
+        seen.thrown += coon.nf - thrown
+        if (onIt) seen.fedFromOnIt += coon.nf - thrown
+        // every tap gets food, a flash of the lamps, or a look from the raccoon
+        if (coon.nf === thrown && !car.lamp && !near) seen.unanswered++
+      }
+      if (car.off <= 0) for (const f of coon.food) if (!f.hit && fromStreetcar(M, ...drawn(f.p)) < 0) seen.met++
+    })
+    expect(seen.onIt).toBeGreaterThan(40)
+    expect(seen.thrown).toBeGreaterThan(200)
+    expect(seen).toMatchObject({ fedFromOnIt: 0, unanswered: 0, met: 0 })
+  })
+
+  it('on the far side of a passing streetcar brings food from the far kerb', () => {
+    const sc = street()
+    const { coon, car, M } = sc
+    const across = () => car.off <= 0 && car.v > 100 && M[0].x > W && M[3].x < 0 && !coon.near(100, 62)
+    expect(sc.run(200, () => sc.E.t > 50 && across())).toBe(true)
+    sc.E.sc.tap(100, 62)
+    const [food] = coon.food.slice(-1)
+    let south = 0
+    sc.run(3, () => {
+      if (!food.down) south = Math.max(south, drawn(food.p)[1])
+    })
+    expect(Math.hypot(food.p[0] - 100, food.p[1] - 62)).toBeLessThan(8)
+    expect(south).toBeLessThan(80)
+  })
+})
+
+describe('food on the tracks', () => {
+  it('is crushed to crumbs if it lies on a rail, and passes under the streetcar whole if it lies between them', () => {
+    const sc = street()
+    const { coon, car } = sc
+    // the raccoon has eyes for nothing but the road
+    const past = (until: () => boolean) =>
+      sc.run(90, () => {
+        coon.fear = 1
+        return until()
+      })
+    expect(past(() => sc.E.t > 50 && car.off > 2.6 && car.off < 3.4)).toBe(true)
+    sc.E.sc.tap(110, 210)
+    sc.E.sc.tap(150, 238)
+    const [between, onRail] = coon.food
+    expect(past(() => between.down && onRail.down)).toBe(true)
+    const crumbs = coon.crumbs.length + coon.litter.length
+    expect(past(() => !coon.food.includes(onRail))).toBe(true)
+    expect(coon.crumbs.length + coon.litter.length).toBeGreaterThan(crumbs + 8)
+    expect(past(() => car.off > 0)).toBe(true)
+    expect(coon.food).toEqual([between])
+  })
+})
+
+describe('the raccoon', () => {
+  it('left alone, crosses back and forth in the picture, and does not keep the streetcar waiting', () => {
+    const sc = street()
+    const { coon, car } = sc
+    const side = () => (coon.g.y < 90 ? -1 : coon.g.y > 220 ? 1 : 0)
+    let last = side()
+    let crossed = 0
+    let strayed = 0
+    let stop = 0
+    let longest = 0
+    sc.run(900, () => {
+      if (side() * last < 0) crossed++
+      last = side() || last
+      if (coon.g.x < 100 || coon.g.x > W || coon.g.y > H) strayed++
+      stop = car.v === 0 && car.off <= 0 ? stop + dt : 0
+      longest = Math.max(longest, stop)
+    })
+    expect(crossed).toBeGreaterThan(15)
+    expect(strayed).toBe(0)
+    expect(longest).toBeLessThan(20)
+  })
+})
+
+describe('the horn', () => {
+  it('answers a tap on the streetcar, once in 0.7 s, and is not set up before that', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] })
+    let contexts = 0
+    let notes = 0
+    const param = { setValueAtTime() {}, linearRampToValueAtTime() {} }
+    const node = (extra = {}) => ({ connect: (to: unknown) => to, frequency: {}, Q: {}, gain: param, ...extra })
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        currentTime = 0
+        destination = node()
+        constructor() {
+          contexts++
+        }
+        resume = async () => {}
+        suspend = async () => {}
+        createGain = () => node()
+        createBiquadFilter = () => node()
+        createOscillator = () => node({ start: () => notes++, stop() {} })
+      },
+    )
+    const sc = street()
+    const { car, coon, M } = sc
+    const honks = async () => {
+      await Promise.resolve()
+      return notes / 2
+    }
+    const tapIt = () => sc.E.sc.tap(M[0].x, M[0].y)
+    // a streetcar waits for a raccoon that eats on the rails, and then flashes its lamps at it by itself, without a sound
+    expect(sc.run(90, () => car.off > 6 && !coon.near(330, 150))).toBe(true)
+    sc.E.sc.tap(330, 150)
+    expect(sc.run(60, () => car.lamp > 0)).toBe(true)
+    expect([coon.nf, car.v, coon.hold]).toEqual([1, 0, true])
+    expect([contexts, await honks()]).toEqual([0, 0])
+    tapIt()
+    expect([contexts, await honks()]).toEqual([1, 1])
+    vi.advanceTimersByTime(500)
+    tapIt()
+    expect(await honks()).toBe(1)
+    vi.advanceTimersByTime(300)
+    tapIt()
+    expect([contexts, await honks()]).toEqual([1, 2])
   })
 })
 
