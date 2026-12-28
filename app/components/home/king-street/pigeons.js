@@ -19,13 +19,56 @@ const beat = (p) => {
   const u = (p - 0.56) / 0.44
   return [-Math.cos(Math.PI * u), Math.sin(Math.PI * u) ** 0.7, -Math.sin(Math.PI * u)]
 }
+/** From (x, y) to the edge of a piece of food: how far (negative on the food), and the way out. */
+const rim = (c, x, y) => {
+  const dx = x - c.x,
+    dy = y - c.y,
+    u = dx * c.ca + dy * c.sa,
+    v = dy * c.ca - dx * c.sa,
+    r = Math.min(c.hx, c.hy),
+    qu = Math.abs(u) - c.hx + r,
+    qv = Math.abs(v) - c.hy + r,
+    l = Math.hypot(Math.max(0, qu), Math.max(0, qv))
+  let nu = 0,
+    nv = 0,
+    g
+  if (l > 0.01) {
+    nu = (Math.max(0, qu) / l) * Math.sign(u)
+    nv = (Math.max(0, qv) / l) * Math.sign(v)
+    g = l - r
+  } else if (qu > qv) {
+    nu = Math.sign(u) || 1
+    g = qu - r
+  } else {
+    nv = Math.sign(v) || 1
+    g = qv - r
+  }
+  return [g, nu * c.ca - nv * c.sa, nu * c.sa + nv * c.ca]
+}
+/** A bird on foot beside food: how far along its back, and how much room that part needs. The tail is held high enough to pass over a crust. */
+const BACK = [
+  [4.5, 2.6],
+  [-6.5, 1.8],
+  [-12, -0.5],
+]
+/** Heading `a`, turned aside from something `g` away that (nx, ny) points off: the nearer it is, the less a bird may head into it. */
+const glance = (a, g, nx, ny) => {
+  const out = Math.atan2(ny, nx),
+    off = wrap(a - out),
+    most = Math.PI / 2 + clamp((g - 8) / 14, -0.6, 0.9)
+  return Math.abs(off) > most ? out + (off < 0 ? -most : most) : a
+}
 export class Flock3 {
   /**
-   * o: homes [[x, y]...]; sun(x, y, z): 0..1; warm: weather to bask in; crumbs(): [{ x, y, s, r? }...] lying about, `r` if it is a whole
-   * piece of food; eat(crumb), toss(crumb, angle);
-   * tram(x, y): the streetcar as seen from there: how far `ahead` of its front (negative beside or behind it), which `side` of the
-   * track and how far, the `berth` a bird needs, its speed `v`, the way off the track `n`, its front `at`, and whether it is `past`;
-   * raccoon(): { x, y, vx, vy, busy, keep: [{ x, y, r }...] circles in the picture that no bird may cross };
+   * o: homes [[x, y]...]; sun(x, y, z): 0..1; warm: weather to bask in; crumbs(): [{ x, y, s }...] lying about; eat(crumb), toss(crumb, angle);
+   * pieces(): whole food on the road, [{ x, y, z, hx, hy, ca, sa, free, loose }...]: the middle, half sizes and direction of each, whether the
+   * raccoon leaves it to the birds, and whether an end is about to come off; shove(piece, dx, dy, turn), peck(piece, x, y); tear(piece): that
+   * end, as a bit to carry; crumble(bit, n); loose(): all the food to draw with the birds, and item(food) to draw it;
+   * tram(x, y, z): the streetcar as seen from there: how far `ahead` of its front (negative beside or behind it), which `side` of the
+   * track and how far, the `berth` a bird needs, its speed `v`, the seconds until it is `due`, the way off the track `n`, its front `at`, and whether it is `past`;
+   * before(x, y, z): must a bird there be drawn after the streetcar;
+   * raccoon(): { x, y, vx, vy, busy, to, swing, keep: [{ x, y, r }...] circles in the picture that no bird may cross }, `to` the food it is off
+   * to, and `swing` the turn { x, y, r, a, to } it is making on its haunches;
    * gap(x, y): [how far from the raccoon's outline, and the way out]; meal(): { x, y, r } food worth watching, and how near is too near.
    */
   constructor(E, S, o) {
@@ -69,11 +112,15 @@ export class Flock3 {
           flew: 0,
           dare: 0,
           cross: 0,
+          held: 0,
           bold: rnd(0, 1),
           nerve: rnd(0.8, 1.25),
           pitch: 0.28,
           roll: 0,
           sq: 0,
+          push: [0, 0],
+          sx: 0,
+          sy: 0,
           lit: 1,
           rig: new Rig(E.models.pigeon),
           H: null,
@@ -136,6 +183,10 @@ export class Flock3 {
     for (const c of this.keep) if (Math.hypot(x - c.x, y - c.y) < c.r + m) return false
     return true
   }
+  /** Is there no food lying within `m` of (x, y)? */
+  bare(x, y, m = 12) {
+    return !this.food.some((c) => rim(c, x, y)[0] < m)
+  }
   /** Will a streetcar leave (x, y) alone for the next `t` seconds? */
   quiet(x, y, t) {
     const c = this.o.tram(x, y)
@@ -151,7 +202,7 @@ export class Flock3 {
   }
   /** A good place to stand for a while: in the picture, off the raccoon and its way, and out of the streetcar's. */
   open(x, y, t = 5, m = 12) {
-    return x > 24 && x < W - 24 && y > 20 && y < H - 18 && this.clearOf(x, y, m) && this.quiet(x, y, t) && !this.crossed(x, y)
+    return x > 24 && x < W - 24 && y > 20 && y < H - 18 && this.clearOf(x, y, m) && this.bare(x, y) && this.quiet(x, y, t) && !this.crossed(x, y)
   }
   /** Room for a bird here? Others count where they are, or where they are about to land. */
   room(b, x, y, d) {
@@ -189,6 +240,9 @@ export class Flock3 {
   // ---- up and away
   /** Explode off the road toward `a` after `wait` seconds, then wheel round with whoever else went up. */
   burst(b, a, wait = 0) {
+    this.drop(b)
+    const [g, nx, ny] = this.o.gap(b.x, b.y)
+    if (g < 40) a = glance(a, 0, nx, ny)
     a = this.along(b, a)
     if (this.wheel && this.E.t - this.wheel.t < 1.5) this.wheel.t = this.E.t
     else {
@@ -222,6 +276,7 @@ export class Flock3 {
       const p = [b.x + Math.cos(a + off) * d, b.y + Math.sin(a + off) * d]
       if (this.open(...p, 2, 4) && this.room(b, ...p, 20) && this.through(b, ...p, 2)) {
         b.feed = null
+        if (b.bit?.down) this.drop(b)
         return this.hop(b, ...p, wait)
       }
     }
@@ -268,6 +323,8 @@ export class Flock3 {
       asleep = o.asleep?.()
     this.coon = o.raccoon()
     this.keep = this.coon.keep
+    this.food = o.pieces()
+    for (const c of this.food) this.slide(c, dt)
     if (asleep) {
       /* dusk: off to roost, in ones and twos */ this.off = (this.off || 0) - dt
       const b = this.off < 0 && this.b.find((b) => b.st === 'walk')
@@ -323,29 +380,38 @@ export class Flock3 {
     const [g] = this.o.gap(c.x, c.y)
     return this.quiet(c.x, c.y, 1.6) && (g > 38 || (this.coon.busy && g > 13 && b.dare < this.E.t && (!this.nip || this.nip === b)))
   }
+  /** Everything there is to eat, but for what the raccoon has its eye on. */
+  fare() {
+    return [...this.food.filter((c) => c.free), ...this.o.crumbs()]
+  }
+  /** On its feet, hungry, and with nothing better to do. */
+  idle(b) {
+    return b.st === 'walk' && !b.feed && !b.bit && !b.chase && !b.dodge && b.heedT < 0.2 && b.md !== 'peck' && b.md !== 'land' && b.fed < this.E.t
+  }
   /** Who goes for what: the hungry birds nearest the crumbs, more of them the more there is. */
   crumbs() {
-    const all = this.o.crumbs()
+    const all = this.fare()
     if (this.nip && !this.nip.feed) this.nip = null
     let n = 0
     for (const b of this.b) {
-      if (b.feed && !all.includes(b.feed)) b.feed = null
+      if (b.feed && b.feed !== b.bit && !all.includes(b.feed)) b.feed = null
       if (b.feed) n++
     }
     if (!all.length) return
-    const want = Math.min(6, Math.ceil(all.length / 2)) - n,
+    // a whole piece is a meal for three
+    const want = Math.min(6, Math.ceil(all.reduce((s, c) => s + (c.food ? 6 : 1), 0) / 2)) - n,
       m = all[Math.floor(all.length / 2)],
       far = (b) => Math.hypot(b.x - m.x, b.y - m.y)
-    const idle = this.b.filter((b) => b.st === 'walk' && !b.feed && !b.dodge && b.heedT < 0.2 && b.md !== 'peck' && b.md !== 'land' && b.fed < this.E.t)
+    const idle = this.b.filter((b) => this.idle(b))
     for (const b of idle.sort((p, q) => far(p) - far(q)).slice(0, Math.max(0, want))) this.pick(b)
   }
   /** Choose a crumb, near, not spoken for and ahead rather than behind, and set off for it. */
   pick(b) {
     let best = null
-    for (const c of this.o.crumbs()) {
-      if (this.b.filter((q) => q !== b && q.feed === c).length > (c.r ? 3 : 0)) continue
-      const d = Math.hypot(c.x - b.x, c.y - b.y) + 7 * Math.abs(wrap(Math.atan2(c.y - b.y, c.x - b.x) - b.a)) + (this.room(b, c.x, c.y, 12) ? 0 : 30)
-      if ((!best || d < best[0]) && this.safe(b, c) && this.through(b, c.x, c.y, 1.6)) best = [d, c]
+    for (const c of this.fare()) {
+      if (this.b.filter((q) => q !== b && q.feed === c).length > (c.food ? 3 : 0)) continue
+      const d = Math.hypot(c.x - b.x, c.y - b.y) + 7 * Math.abs(wrap(Math.atan2(c.y - b.y, c.x - b.x) - b.a)) + (c.food || this.room(b, c.x, c.y, 12) ? 0 : 30)
+      if ((!best || d < best[0]) && (c.food || this.bare(c.x, c.y, 1)) && this.safe(b, c) && this.through(b, c.x, c.y, 1.6)) best = [d, c]
     }
     if (!best) return false
     const c = best[1],
@@ -360,49 +426,258 @@ export class Flock3 {
         }
       }
     }
+    if (c.food && !this.sit(b, c)) return false
+    b.due = Math.floor(rnd(9, 18))
     b.feed = c
     if (this.o.gap(c.x, c.y)[0] <= 38) this.nip = b
     this.act(b, 'go')
     b.pace = 34
     return true
   }
+  /** The edge of a piece as seen from its middle at angle `a` (0 is the end that gets bitten): the spot, and the way out. */
+  edge(c, a) {
+    const co = c.ca * Math.cos(a) - c.sa * Math.sin(a),
+      si = c.sa * Math.cos(a) + c.ca * Math.sin(a),
+      x = c.x + co * 60,
+      y = c.y + si * 60,
+      [g, nx, ny] = rim(c, x, y)
+    return [x - nx * g, y - ny * g, nx, ny]
+  }
+  /** Find a place round a piece of food, near, and not in anybody's lap. `end`: where the next bit will come off. */
+  sit(b, c, end) {
+    let best = null
+    for (let i = 0; i < 12; i++) {
+      const a = end ? rnd(-0.45, 0.45) : wrap((i * TAU) / 12 + rnd(-0.2, 0.2)),
+        [ex, ey, nx, ny] = this.edge(c, a),
+        x = ex + nx * 8,
+        y = ey + ny * 8,
+        d = Math.hypot(x - b.x, y - b.y) + rnd(0, 8)
+      if (best && d > best[0]) continue
+      if (x < 18 || x > W - 18 || y < 16 || y > H - 14 || this.o.gap(x, y)[0] < 14 || !this.quiet(x, y, 1.6) || !this.room(b, x, y, 13)) continue
+      if (this.b.some((q) => q !== b && q.feed === c && Math.hypot(q.x - x, q.y - y) > 13 && this.close(c, q.seat, ex, ey))) continue
+      best = [d, a]
+    }
+    if (best) b.seat = best[1]
+    return !!best
+  }
+  /** Is the seat at angle `a` too near the edge point (x, y) for two? */
+  close(c, a, x, y) {
+    const [ex, ey] = this.edge(c, a)
+    return Math.hypot(ex - x, ey - y) < 9
+  }
+  /** A piece that was pecked or pulled comes to rest. */
+  slide(c, dt) {
+    if (!c.free) c.vx = c.vy = c.turn = 0
+    if (!c.vx && !c.vy && !c.turn) return
+    this.o.shove(c, c.vx * dt, c.vy * dt, c.turn * dt)
+    const k = Math.hypot(c.vx, c.vy) + Math.abs(c.turn) < 0.2 ? 0 : 1 - ease(dt, 9)
+    c.vx *= k
+    c.vy *= k
+    c.turn *= k
+  }
+  /** Beak meets food: it gives way or is plucked at, turns if it was caught off its middle, and crumbs fly. */
+  dab(b, c) {
+    const [x, y] = b.at,
+      f = rnd(8, 16) * (Math.random() < 0.4 ? -1 : 1),
+      vx = Math.cos(b.a) * f,
+      vy = Math.sin(b.a) * f
+    c.vx = (c.vx || 0) + vx
+    c.vy = (c.vy || 0) + vy
+    c.turn = clamp((c.turn || 0) + ((x - c.x) * vy - (y - c.y) * vx) * 0.022 + rnd(-0.5, 0.5), -3.2, 3.2)
+    this.o.peck(c, x, y)
+    if (this.nip === b) return this.nipped(b)
+    // a few good pecks, then let another have a go
+    if (--b.due > 0) return
+    b.feed = null
+    b.fed = this.E.t + rnd(4, 9)
+  }
+
+  // ---- a bit to run off with
+  /** It has the end of the piece in its beak, and leans back on it. */
+  tug(b, c) {
+    const el = b.mt0 - b.mt
+    if (!c?.free || !this.food.includes(c)) {
+      this.act(b, 'stand', 0.3)
+      return 0
+    }
+    const [ex, ey, nx, ny] = this.edge(c, b.seat)
+    b.at = [ex - nx * 1.6, ey - ny * 1.6, c.z * 0.6]
+    if (el < 0.2) return 0
+    // the food comes along, in jerks
+    c.vx = Math.cos(b.a) * b.v
+    c.vy = Math.sin(b.a) * b.v
+    c.turn = 1.8 * Math.sin(el * 19)
+    if (b.mt > 0) return -13 - 11 * Math.sin(el * 19)
+    b.bit = Object.assign(this.o.tear(c), { n: Math.floor(rnd(6, 10)), moves: 0 })
+    b.jolt = 0.3
+    this.bolt(b, c)
+    return -16
+  }
+  /** Off with its prize before the others get it, on foot or with a flutter. The nearest hungry one comes after it. */
+  bolt(b, from) {
+    const a0 = Math.atan2(b.y - from.y, b.x - from.x),
+      fly = Math.random() < 0.5
+    b.feed = null
+    b.bit.down = false
+    b.bit.moves++
+    for (let i = 0; i < 14; i++) {
+      const a = a0 + (i % 2 ? 1 : -1) * i * 0.22 + rnd(-0.2, 0.2),
+        l = fly ? rnd(62, 96) : rnd(40, 64),
+        p = [b.x + Math.cos(a) * l, b.y + Math.sin(a) * l]
+      if (!this.open(...p, 4, 4) || !this.room(b, ...p, 24) || !this.through(b, ...p, 2.5)) continue
+      if (fly) this.hop(b, ...p, 0.12)
+      else {
+        this.act(b, 'go')
+        Object.assign(b, { tx: p[0], ty: p[1], pace: 42 })
+      }
+      let q = null
+      for (const n of this.b)
+        if (
+          n !== b &&
+          n.st === 'walk' &&
+          !n.bit &&
+          !n.chase &&
+          !n.dodge &&
+          n.md !== 'tug' &&
+          Math.hypot(n.x - b.x, n.y - b.y) < (q ? Math.hypot(q.x - b.x, q.y - b.y) : 75)
+        )
+          q = n
+      if (q) {
+        q.feed = null
+        this.act(q, 'go')
+        Object.assign(q, { chase: b, tx: p[0], ty: p[1], pace: rnd(34, 40) })
+      }
+      return
+    }
+    this.act(b, 'stand', 0.3)
+  }
+  /** Set it down in front, to be pecked to bits. */
+  serve(b) {
+    this.act(b, 'peck')
+    b.pt = 0
+    b.n = 9
+    b.at = [...this.ahead(b), b.bit.half]
+  }
+  /** A peck at its own bit. The first one puts it down; after that it gets smaller, and is flung about. */
+  nibble(b) {
+    const s = b.bit
+    if (!s.down) {
+      s.down = true
+      s.vx = s.vy = s.vz = 0
+      s.yaw = b.a
+      return
+    }
+    this.o.crumble(s, 1)
+    if (--s.n <= 0) {
+      this.o.crumble(s, 2)
+      b.bit = null
+      b.n = 0
+      b.ate = true
+      b.fed = this.E.t + rnd(3, 8)
+      return
+    }
+    s.left *= 0.87
+    const q = s.moves < 3 && this.b.find((q) => q !== b && q.st === 'walk' && Math.hypot(q.x - b.x, q.y - b.y) < 27)
+    if (q && Math.random() < 0.3) return this.bolt(b, q)
+    if (Math.random() < 0.55) {
+      const a = b.a + rnd(-1, 1),
+        v = rnd(8, 26)
+      Object.assign(s, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(30, 52) })
+      b.shake = 0.3
+    }
+  }
+  /** Where its bit is: in the beak, or on the road. */
+  carry(b, dt) {
+    const s = b.bit
+    if (!s.down) {
+      const R = b.rig.ix.head.R,
+        at = b.rig.pt('head', [15.4, 0, 19.4])
+      Object.assign(s, { at, R })
+    } else {
+      s.vz -= 432 * dt
+      s.at = [s.at[0] + s.vx * dt, s.at[1] + s.vy * dt, s.at[2] + s.vz * dt]
+      if (s.at[2] <= s.half) {
+        s.at[2] = s.half
+        s.vz = 0
+        s.vx *= 1 - ease(dt, 14)
+        s.vy *= 1 - ease(dt, 14)
+      }
+      s.R = M3.euler(s.yaw, 0, 0)
+      s.x = s.at[0]
+      s.y = s.at[1]
+    }
+    const m = s.mid * s.left
+    s.p = [s.at[0] - s.R[0] * m, s.at[1] - s.R[3] * m, s.at[2] - s.R[6] * m]
+    s.lit = b.lit
+    s.glow = b.glow
+  }
+  /** Something matters more than food. */
+  drop(b) {
+    b.chase = null
+    if (!b.bit) return
+    this.o.crumble(b.bit, 3)
+    b.bit = null
+  }
   /** Down, touch, up: the crumb goes at the touch. A big one is shaken, and flies. */
   pecks(b, dt) {
     const was = b.pt
     b.pt += dt
-    if (was < 0.13 && b.pt >= 0.13 && b.feed) {
-      const c = b.feed
+    const c = b.feed
+    if (c?.food && b.pt < 0.13) {
+      // the beak goes to where the edge is now
+      const [ex, ey, nx, ny] = this.edge(c, b.seat)
+      b.at = [ex - nx * 1.4, ey - ny * 1.4, c.z * 0.6]
+    }
+    if (was < 0.13 && b.pt >= 0.13 && (c?.food || b.bit)) c?.food ? this.dab(b, c) : this.nibble(b)
+    else if (was < 0.13 && b.pt >= 0.13 && c) {
       b.feed = null
       b.ate = true
       if (c.s > 0.95 && Math.random() < 0.6) {
         b.shake = 0.34
         this.o.toss(c, b.a + rnd(-1.2, 1.2))
       } else this.o.eat(c)
-      if (this.nip === b) {
-        // and out again before the raccoon minds
-        this.nip = null
-        b.ate = false
-        b.dare = this.E.t + rnd(2.5, 6)
-        const a = Math.atan2(b.y - this.coon.y, b.x - this.coon.x)
-        this.act(b, 'go')
-        b.tx = b.x + Math.cos(a) * 40
-        b.ty = b.y + Math.sin(a) * 40
-        b.pace = 40
-        return
-      }
+      if (this.nip === b) return this.nipped(b)
       this.jostle(b)
     }
     if (b.pt < 0.36) return
     b.pt = -rnd(0.02, 0.12)
+    if (b.md !== 'peck') return
     if (--b.n > 0) {
-      if (!b.ate) b.at = this.ahead(b)
+      if (b.bit) {
+        // it has rolled off a little way
+        b.at = [b.bit.x, b.bit.y, b.bit.half]
+        if (Math.abs(Math.hypot(b.bit.x - b.x, b.bit.y - b.y) - 12.5 * b.k) > 2.5) {
+          b.feed = b.bit
+          this.act(b, 'go')
+          b.pace = 16
+        }
+      } else if (c?.food) {
+        // the piece has moved off: after it
+        const [ex, ey, nx, ny] = this.edge(c, b.seat)
+        if (Math.hypot(ex + nx * 7.4 - b.x, ey + ny * 7.4 - b.y) > 2.2) {
+          this.act(b, 'go')
+          b.pace = 24
+        }
+      } else if (!b.ate) b.at = this.ahead(b)
     } else {
       this.act(b, 'stand', rnd(0.15, 0.7))
+      if (c?.food && Math.random() < 0.12) this.jostle(b)
       if (b.ate) {
         b.ate = false
         if (!this.pick(b)) b.mt = rnd(0.6, 1.6)
       }
     }
+  }
+  /** Got something from under the raccoon's nose: out again before it minds. */
+  nipped(b) {
+    this.nip = b.feed = null
+    b.ate = false
+    b.dare = this.E.t + rnd(2.5, 6)
+    const a = Math.atan2(b.y - this.coon.y, b.x - this.coon.x)
+    this.act(b, 'go')
+    b.tx = b.x + Math.cos(a) * 40
+    b.ty = b.y + Math.sin(a) * 40
+    b.pace = 40
   }
   /** Two birds after the same crumbs: one lunges, the other gives way. */
   jostle(b) {
@@ -413,6 +688,7 @@ export class Flock3 {
     q.cross = this.E.t + rnd(2, 5)
     this.act(b, 'lunge', 0.42)
     b.at = [q.x, q.y]
+    if (q.bit) return this.bolt(q, b)
     const a = Math.atan2(q.y - b.y, q.x - b.x) + rnd(-0.5, 0.5)
     q.feed = null
     q.fed = this.E.t + rnd(0.8, 1.6)
@@ -452,7 +728,7 @@ export class Flock3 {
   danger(b) {
     const c = this.o.tram(b.x, b.y),
       need = c.berth - Math.abs(c.side),
-      left = c.ahead / Math.max(c.v, 40)
+      left = c.due
     if (c.past || c.ahead > 700) b.saw = false
     else if (c.v > 4 && need > -60) {
       if (!b.saw && left < 2.3 * b.nerve + 0.5) {
@@ -484,9 +760,10 @@ export class Flock3 {
     for (let i = 0; i < 6; i++) {
       x = clamp(b.x + nx * d + rnd(-9, 9) * i, 18, W - 18)
       y = clamp(b.y + ny * d + rnd(0, 5) * i * Math.sign(ny), 14, H - 12)
-      if (this.room(b, x, y, 20) && this.unclaimed(b, x, y, 20)) break
+      if (this.room(b, x, y, 20) && this.unclaimed(b, x, y, 20) && this.bare(x, y)) break
     }
-    b.feed = null
+    b.feed = b.chase = null
+    if (b.bit?.down) this.drop(b)
     // and not from a good place into the streetcar
     if (!this.clearOf(x, y) || (this.quiet(b.x, b.y, 1) && !this.through(b, x, y, 1))) return
     this.act(b, 'go')
@@ -503,6 +780,20 @@ export class Flock3 {
     else if (!b.seen && v > 6 && g < 80 && !b.dodge && !b.feed) {
       b.seen = true
       this.heads(b, c.x, c.y, rnd(0.6, 1.4))
+    }
+    if (c.swing && g < 60) {
+      const { x, y, r, a, to } = c.swing,
+        way = wrap(to - a),
+        at = wrap(Math.atan2(b.y - y, b.x - x) - a) * Math.sign(way)
+      if (Math.abs(way) > 0.15 && at > 0 && at < Math.abs(way) + 0.35 && Math.hypot(b.x - x, b.y - y) < r) {
+        this.flit(b, Math.atan2(b.y - y, b.x - x), rnd(40, 60))
+        return true
+      }
+    }
+    // the faster it comes, the sooner
+    if (v > 6 && g < 13 + Math.max(0, c.vx * gx + c.vy * gy) * 0.3) {
+      this.flit(b, Math.atan2(gy, gx), rnd(40, 60))
+      return true
     }
     if (v > 6 && g < 130) {
       const t = (dx * c.vx + dy * c.vy) / (v * v),
@@ -521,9 +812,16 @@ export class Flock3 {
         return false
       }
     }
-    if (g < 13 && v > 6) {
-      this.flit(b, Math.atan2(gy, gx), rnd(40, 60))
-      return true
+    if (c.to && v > 6) {
+      // it is coming for this piece, and has first claim: back, the timid ones first
+      const x = b.x - c.to.p[0],
+        y = b.y - c.to.p[1]
+      if (Math.hypot(x, y) < 36 && Math.hypot(c.to.p[0] - c.x, c.to.p[1] - c.y) < 62 + 80 * (1 - b.bold)) {
+        const a = Math.atan2(y, x),
+          off = wrap(a - Math.atan2(c.vy, c.vx))
+        this.flit(b, a - Math.sign(off) * Math.max(0, Math.abs(off) - 1.9), rnd(36, 54), rnd(0, 0.12))
+        return true
+      }
     }
     if (g < (c.busy ? 17 : 28) && !b.dodge && !b.feed && b.md !== 'go') this.aside(b, gx, gy, 24, 24)
     return false
@@ -532,10 +830,11 @@ export class Flock3 {
     b.mt -= dt
     b.heedT -= dt
     b.z = 0
-    if (this.danger(b)) return
+    if (this.danger(b)) return this.on(b, dt)
     let v = 0,
       turn = 0
-    const pk = 12.5 * b.k,
+    const { x, y } = b,
+      pk = 12.5 * b.k,
       face = (p) => wrap(Math.atan2(p[1] - b.y, p[0] - b.x) - b.a)
     if (b.md === 'peck') this.pecks(b, dt)
     else if (b.md === 'land') {
@@ -546,18 +845,26 @@ export class Flock3 {
       v = 30 * sstep(0.1, 0.3, b.mt)
       if (b.mt < 0) this.act(b, 'stand', rnd(0.1, 0.5))
     } else if (b.md === 'go') {
+      this.follow(b)
       const c = b.feed,
-        tx = c ? c.x : b.tx,
-        ty = c ? c.y : b.ty,
+        seat = c?.food && this.edge(c, b.seat),
+        tx = seat ? seat[0] + seat[2] * 7.4 : c ? c.x : b.tx,
+        ty = seat ? seat[1] + seat[3] * 7.4 : c ? c.y : b.ty,
         d = Math.hypot(tx - b.x, ty - b.y)
       let a = Math.atan2(ty - b.y, tx - b.x)
-      if (!c) a = this.round(b, a, [tx, ty])
-      const off = wrap(this.past(b, a, d) - b.a),
-        stop = c ? pk + (c.r || 0) : 3
-      if (c && !this.safe(b, c) && b.mt < -0.4) {
+      a = this.round(b, a, [tx, ty])
+      a = this.skirt(b, this.past(b, a, d), d)
+      const off = wrap(a - b.a),
+        stop = seat ? 1 : c ? pk : 3
+      if (c && c !== b.bit && !this.safe(b, c) && b.mt < -0.4) {
         b.feed = null
         this.act(b, 'stand', 0.3)
-      } else if (c && d < stop - 5) {
+      } else if (seat && d < 3) {
+        // in its place: turn to the food, and eat; or take hold of the end that is coming off
+        turn = Math.atan2(seat[1] - b.y, seat[0] - b.x)
+        turn = wrap(turn - b.a)
+        if (Math.abs(turn) < 0.3) this.tuck(b, c)
+      } else if (c && !seat && d < stop - 5) {
         v = -12
         turn = off
       } else if (d > stop + (c ? 2 : 0.8) && (c || d > 24 || this.room(b, tx, ty, 13))) {
@@ -567,34 +874,114 @@ export class Flock3 {
       else if (c) {
         b.md = 'peck'
         b.pt = 0
-        b.n = 1
-        b.at = c.r ? [b.x + Math.cos(a) * pk, b.y + Math.sin(a) * pk] : [c.x, c.y]
-      } else this.act(b, 'stand', rnd(0.4, 1.5))
+        b.n = c === b.bit ? 9 : 1
+        b.at = [c.x, c.y, c.half || 0]
+        if (c === b.bit) b.feed = null
+      } else if (!b.chase) this.act(b, 'stand', b.bit ? 0.15 : rnd(0.4, 1.5))
       if (b.mt < -8) {
-        b.feed = null
+        b.feed = b.chase = null
         this.act(b, 'stand', 0.6)
       }
-    } else {
+    } else if (b.md === 'tug') v = this.tug(b, b.feed)
+    else {
       if (b.md === 'watch' && Math.abs(face(b.heed)) > 0.5) turn = face(b.heed)
       if (b.mt < 0) this.next(b)
     }
-    v = this.apart(b, v, dt)
+    v = this.beside(b, this.apart(b, v, dt), dt)
     b.v += (v - b.v) * ease(dt, 9)
     b.a += clamp(turn * 6, -5, 5) * dt
     b.x += Math.cos(b.a) * b.v * dt
     b.y += Math.sin(b.a) * b.v * dt
     b.spin = Math.abs(turn) > 0.25
-    this.nudge(b)
+    this.sidle(b, dt)
+    // held up, and getting nowhere: something else, then
+    b.held = b.v > 8 && Math.hypot(b.x - x, b.y - y) < b.v * dt * 0.35 ? b.held + dt : 0
+    if (b.held < 0.4) return
+    b.held = 0
+    b.feed = b.chase = null
+    b.fed = this.E.t + rnd(1, 3)
+    this.act(b, 'stand', rnd(0.4, 1))
   }
-  /** Never touching the raccoon, whatever else goes on. */
-  nudge(b) {
+  /** In its place at a piece of food: a run of pecks, or hold of the end if that is ready to come off. */
+  tuck(b, c) {
+    if (c.loose && !this.b.some((q) => q !== b && q.md === 'tug' && q.feed === c)) {
+      if (Math.abs(b.seat) < 0.6) return this.act(b, 'tug', rnd(0.8, 1.1))
+      if (this.sit(b, c, true)) return
+    }
+    this.act(b, 'peck')
+    b.pt = -rnd(0, 0.15)
+    b.n = Math.floor(rnd(2, 6))
+  }
+  /** After a bird with something in its beak, until it is eaten or got clean away. */
+  follow(b) {
+    const q = b.chase
+    if (!q) return
+    if (!q.bit || b.mt < -5 || q.st === 'fly' || Math.hypot(q.x - b.x, q.y - b.y) > 130) {
+      b.chase = null
+      this.act(b, 'stand', rnd(0.2, 0.7))
+      return
+    }
+    // where it is going to come down, or else at its tail
+    const near = q.st === 'walk' ? [q.x, q.y] : [q.gx, q.gy],
+      a = Math.atan2(b.y - near[1], b.x - near[0])
+    b.tx = near[0] + Math.cos(a) * 21
+    b.ty = near[1] + Math.sin(a) * 21
+  }
+  /** Walk round the raccoon, and round food that lies in the way, never over it. `d` is how far there is to go. */
+  skirt(b, a, d) {
+    const l = Math.min(d, 24),
+      c = Math.cos(a) * l,
+      s = Math.sin(a) * l
+    for (const f of this.food) {
+      const [g, nx, ny] = rim(f, b.x, b.y)
+      if (g < 24 && [0.34, 0.67, 1].some((q) => rim(f, b.x + c * q, b.y + s * q)[0] < 6.5)) a = glance(a, g, nx, ny)
+    }
     const [g, nx, ny] = this.o.gap(b.x, b.y)
-    if (g >= 9) return
-    b.x += nx * (9 - g)
-    b.y += ny * (9 - g)
+    return g < 22 ? glance(a, g - 3, nx, ny) : a
+  }
+  /** Food is something to stand beside, not on: a bird that is too near steps off it. Returns the speed it can still walk at. */
+  beside(b, v, dt) {
+    for (const f of this.food)
+      for (const [l, room] of BACK) {
+        const c = Math.cos(b.a) * l,
+          s = Math.sin(b.a) * l,
+          [g, nx, ny] = rim(f, b.x + c, b.y + s),
+          in1 = Math.min(3, room - g)
+        if (in1 < 0) continue
+        b.push[0] += nx * in1 * 9
+        b.push[1] += ny * in1 * 9
+        b.a += ((c * ny - s * nx) / 25) * in1 * dt * 2.5
+        if (l > 0 && v > 0 && nx * c + ny * s < 0) v *= 0.4
+      }
+    return v
+  }
+  /** Pushed by its neighbours or crowded by the raccoon, it side-steps: at a walk, and never all at once. */
+  sidle(b, dt) {
+    const [g, nx, ny] = this.o.gap(b.x, b.y),
+      u = Math.max(0, 9 - g) * 8,
+      px = b.push[0] + nx * u,
+      py = b.push[1] + ny * u,
+      hard = Math.max(1, Math.hypot(px, py) / 26)
+    b.sx += (px / hard - b.sx) * ease(dt, 14)
+    b.sy += (py / hard - b.sy) * ease(dt, 14)
+    // never touching the raccoon, whatever else goes on
+    const least = Math.max(0, 5 - g)
+    b.x += b.sx * dt + nx * least
+    b.y += b.sy * dt + ny * least
+    b.push[0] = b.push[1] = 0
   }
   /** What to do next: food if there is any, then keep up with the flock, then the long quiet business of being a pigeon. */
   next(b) {
+    if (b.bit) return this.serve(b)
+    if (b.feed?.food) {
+      // back to it, now and then from another side
+      if (Math.random() < 0.15 && !this.sit(b, b.feed)) b.feed = null
+      else {
+        this.act(b, 'go')
+        b.pace = 20
+        return
+      }
+    }
     if (this.gather(b)) return
     const { hx, hy } = b,
       home = Math.hypot(b.x - hx, b.y - hy),
@@ -631,10 +1018,12 @@ export class Flock3 {
     }
   }
   peckAbout(b, n) {
+    const at = this.ahead(b)
+    if (!this.bare(...at, 2)) return this.act(b, 'stand', rnd(0.3, 0.9))
     this.act(b, 'peck')
     b.pt = 0
     b.n = n
-    b.at = this.ahead(b)
+    b.at = at
   }
   ahead(b) {
     const a = b.a + rnd(-0.25, 0.25),
@@ -652,9 +1041,9 @@ export class Flock3 {
             d = Math.hypot(dx, dy) || 1,
             g = 10.5 - d
           if (g > 0) {
-            const u = Math.min(g, 6) * dt * 9
-            b.x += (dx / d) * u
-            b.y += (dy / d) * u
+            const u = Math.min(g * 9, 26)
+            b.push[0] += (dx / d) * u
+            b.push[1] += (dy / d) * u
             b.a += ((Math.cos(b.a) * dy - Math.sin(b.a) * dx) / d) * Math.sign(l) * Math.min(g, 4) * dt * 0.7
             if (l > 0 && v > 0 && dx * Math.cos(b.a) + dy * Math.sin(b.a) < 0) v *= 0.35
           }
@@ -688,26 +1077,44 @@ export class Flock3 {
   // ---- on the wing
   /** Down on its legs with the wings going up, round to face the way out, and off. */
   crouch(b, dt) {
-    b.v *= 1 - ease(dt, 14)
+    const small = b.next === 'in' && b.far < 90,
+      off = small ? 34 : 62
+    // it faces its way out before it pushes off
+    if (b.t > 0.05 && Math.abs(wrap(b.fa - b.a)) > 0.4) b.t = 0.05
+    if (b.t <= 0.05) b.v *= 1 - ease(dt, 14)
+    else b.v += (off / 0.08) * dt
+    this.on(b, dt)
     b.heedT -= dt
-    this.nudge(b)
+    this.sidle(b, dt)
     if (b.t < 0) return
-    b.a += clamp(wrap(b.fa - b.a) * 9, -8, 8) * dt
+    b.a += clamp(wrap(b.fa - b.a) * 12, -12, 12) * dt
     if (b.t < 0.13) return
-    const small = b.next === 'in' && b.far < 90
-    Object.assign(b, { st: b.next, t: 0, v: small ? 34 : 62, vz: small ? 60 : 128, w: 0, beat: 1, hard: 1, r: 0, flare: 0, glide: 0 })
+    Object.assign(b, { st: b.next, t: 0, vz: small ? 60 : 128, w: 0, beat: 1, hard: 1, r: 0, flare: 0, glide: 0 })
+  }
+  /** Along the way it faces, and only that way. */
+  on(b, dt) {
+    b.x += Math.cos(b.a) * b.v * dt
+    b.y += Math.sin(b.a) * b.v * dt
   }
   air(b, dt) {
+    this.on(b, dt)
     let h = b.fa,
       v = b.sp,
       zt = b.top,
       quick = 3.4
     if (b.st === 'in') {
-      if (!this.quiet(b.gx, b.gy, 0.9) || !this.clearOf(b.gx, b.gy, -8)) {
+      if (!this.quiet(b.gx, b.gy, 0.9) || !this.clearOf(b.gx, b.gy, -8) || !this.bare(b.gx, b.gy, 7)) {
         // not there any more: somewhere else near by, or go round again
         const p = b.z < 50 && [0.4, -0.4, 0.9, -0.9].map((q) => [b.x + Math.cos(b.a + q) * 60, b.y + Math.sin(b.a + q) * 60]).find((p) => this.open(...p, 3, 0))
         if (!p) return this.again(b)
         ;[b.gx, b.gy] = p
+      }
+      // somebody has walked in there: down beside them
+      for (const n of this.b) {
+        const l = Math.hypot(b.gx - n.x, b.gy - n.y)
+        if (n === b || n.st !== 'walk' || l > 24 || l < 0.1) continue
+        b.gx += ((b.gx - n.x) / l) * (24 - l) * dt * 5
+        b.gy += ((b.gy - n.y) / l) * (24 - l) * dt * 5
       }
       const d = Math.hypot(b.gx - b.x, b.gy - b.y),
         near = b.far < 90 ? 26 : 62
@@ -764,16 +1171,20 @@ export class Flock3 {
           if (b.i > n.i) v *= 0.8 + d / 200
         }
       }
-    if (b.z < 100) h = this.along(b, h)
+    if (b.z < 50) {
+      const [g, nx, ny] = this.o.gap(b.x, b.y)
+      if (g < 34) h = glance(h, g - 12, nx, ny)
+    }
+    h = this.along(b, h)
+    if (b.least && b.st === 'in') return this.again(b)
+    zt = Math.max(zt, b.least)
+    v = Math.min(v, b.most)
     // it banks into a turn, as steeply as the speed and the turn ask for; slow and close to the road it just swings round
     const most = (330 / Math.max(b.v, 40)) * (b.t < 0.4 ? 1.8 : 1)
     b.r += (clamp(wrap(h - b.a) * mix(3.2, 7, b.flare), -most, most) - b.r) * ease(dt, 8)
     b.a += b.r * dt
     b.roll += (Math.atan((b.r * b.v) / 430) * (1 - b.flare) - b.roll) * ease(dt, 10)
     b.v += (v - b.v) * ease(dt, quick)
-    b.x += Math.cos(b.a) * b.v * dt
-    b.y += Math.sin(b.a) * b.v * dt
-    this.fend(b, dt)
     b.vz += (clamp((zt - b.z) * 3.2, -74, 128) - b.vz) * ease(dt, b.t < 0.35 ? 3 : 7)
     b.z = Math.max(0, b.z + b.vz * dt)
     // hard fast strokes to rise and to brake, easy ones to get along, and a glide when it is coming down anyway
@@ -790,38 +1201,39 @@ export class Flock3 {
     this.burst(b, b.a)
     Object.assign(b, { st: 'fly', t: 0.45, stay: 1.5, flare: 0 })
   }
-  /** Too low to clear the roof: fly beside the streetcar, not at it. */
+  /**
+   * Too low to clear the roof: fly beside the streetcar, not at it. The nearer it is, the less steeply a bird may head in, so that it
+   * can always still turn. One that is caught in its way gets out and up: `b.least` is how high it has to be there. `b.most` is the
+   * speed at which it still gets round in time.
+   */
   along(b, h) {
-    const c = this.o.tram(b.x, b.y),
-      s = Math.sign(c.side) || 1,
-      out = Math.atan2(c.n[1] * s, c.n[0] * s),
-      off = wrap(h - out)
-    if (c.past || c.ahead > 110 || Math.abs(c.side) > c.wide + 70 || Math.abs(off) < 1.45) return h
-    return out + Math.sign(off) * 1.45
-  }
-  /** Whatever happens, slide off the raccoon in the picture, and off a streetcar that a low bird would fly into. */
-  fend(b, dt) {
-    const p = this.shown(b.x, b.y, b.z)
-    for (const c of this.keep) {
-      const dx = p[0] - c.x,
-        dy = p[1] - c.y,
-        d = Math.hypot(dx, dy) || 1,
-        g = c.r + 5 - d
-      if (g > 0 && (b.z < 70 || this.coon.busy)) {
-        const u = Math.min(150, g * 9) * dt
-        b.x += (dx / d) * u
-        b.y += (dy / d) * u
-      }
+    const c = this.o.tram(b.x, b.y, b.z),
+      time = c.due - 0.25,
+      gap = Math.abs(c.side) - c.berth
+    b.least = 0
+    b.most = 999
+    if (c.past || time > 2.2) return h
+    if (b.z > 100) {
+      if (gap < 0) b.least = 112
+      return h
     }
-    if (b.z > 100) return
-    const c = this.o.tram(b.x, b.y),
-      // the body swings wider than the track on the curves
-      g = c.wide + 24 - Math.abs(c.side)
-    if (c.past || c.ahead > 40 || g < 0) return
     const s = Math.sign(c.side) || 1,
-      u = Math.min(330, g * 30) * dt
-    b.x += c.n[0] * s * u
-    b.y += c.n[1] * s * u
+      out = Math.atan2(c.n[1] * s, c.n[0] * s),
+      now = wrap(b.a - out),
+      off = wrap(h - out)
+    if (gap < 0) {
+      const go = Math.cos(now) * Math.max(b.v, 60)
+      if (go < 0 && (c.berth + Math.abs(c.side)) / -go < time - 0.2) return b.a
+      if (go <= 0 || -gap / go > time - 0.2) b.least = 130
+      if (go < 0 && c.ahead < 0) b.most = 30
+      // out by the shorter turn
+      return out + clamp(Math.abs(now) > 0.8 ? now : off, -0.8, 0.8)
+    }
+    if (Math.abs(now) > Math.PI / 2) b.most = Math.max(24, Math.sqrt((200 * Math.max(0, gap - 4)) / (1 - Math.sin(Math.abs(now)) + 0.01)))
+    const most = Math.PI / 2 + Math.acos(1 - clamp((gap - 4) / ((b.v * b.v) / 200), 0, 1))
+    if (Math.abs(off) <= most) return h
+    // along the side it already faces, if there is little in it
+    return out + Math.sign(Math.abs(off) > 2.4 ? now || 1 : off) * most
   }
   /** Look for somewhere to come down: ahead, not too tight a turn, and near the others. */
   landing(b) {
@@ -840,7 +1252,7 @@ export class Flock3 {
   /** Feet down: a few running steps, then the wings go away. */
   touch(b) {
     b.flew = this.E.t + rnd(8, 16)
-    Object.assign(b, { st: 'walk', z: 0, v: 28, flare: 0, down: 0.62, t: 0 })
+    Object.assign(b, { st: 'walk', z: 0, flare: 0, down: 0.62, t: 0 })
     this.act(b, 'land', 0.4)
     for (const f of b.feet) {
       const n = this.under(b, f.s)
@@ -875,7 +1287,7 @@ export class Flock3 {
       E2 = (r) => (dt ? ease(dt, r) : 1),
       on = b.st === 'walk' ? b.md : ''
     for (const q of ['down', 'jolt', 'shake']) b[q] = Math.max(0, (b[q] || 0) - dt)
-    const pk = on === 'peck' ? sstep(0, 0.12, b.pt) * sstep(0.33, 0.17, b.pt) : 0,
+    const pk = on === 'peck' ? sstep(0, 0.12, b.pt) * sstep(0.33, 0.17, b.pt) : on === 'tug' ? sstep(0, 0.16, b.mt0 - b.mt) : 0,
       wk = gnd ? clamp(b.v / 10, 0, 1) : 0,
       run = gnd ? sstep(24, 44, b.v) : 0,
       loaf = on === 'loaf' ? sstep(0, 0.8, b.mt0 - b.mt) * sstep(0, 0.6, b.mt) : 0,
@@ -910,6 +1322,7 @@ export class Flock3 {
     })
     R.solve()
     this.head(b, dt, gnd, pk, p, wk, jab, loaf)
+    if (b.bit) this.carry(b, dt)
     if (gnd) this.legs(b, dt, p, i)
     if (b.open) {
       // the left wing: the right one, seen in a mirror down the middle of the back
@@ -1037,7 +1450,7 @@ export class Flock3 {
         const at = b.at
         if (pk > 0 && at) {
           const a = Math.atan2(at[1] - base[1], at[0] - base[0]),
-            G = [at[0] - Math.cos(a) * 2.2 * k, at[1] - Math.sin(a) * 2.2 * k, 5.1 * k]
+            G = [at[0] - Math.cos(a) * 2.2 * k, at[1] - Math.sin(a) * 2.2 * k, 5.1 * k + (at[2] || 0)]
           T = V3.mix(T, G, pk)
           yaw = b.a + wrap(a - b.a) * pk
           pit = mix(pit, -1.16, pk)
@@ -1118,14 +1531,17 @@ export class Flock3 {
   items(b) {
     const zoom = ((this.E.view[2] * this.E.cv.width) / W) * b.k,
       o = { lit: b.lit, glow: b.glow, shells: zoom > 3.4 ? 4 : zoom > 2.4 ? 2 : 1, dens: 2.1, noshade: b.lit < 0.35 },
-      m = b.rig.m
+      m = b.rig.m,
+      bit = b.bit ? [this.o.item(b.bit)] : []
     return b.open
       ? [
           { m: b.M, mats: m, group: b.one ? 'sit' : 'body', ...o },
           { m: b.W, mats: m, group: 'wing', ...o },
           { m: b.W, mats: b.lw, group: 'wing', ...o },
-        ].filter((_, i) => !b.one || i === 0 || i === (b.one > 0 ? 1 : 2))
-      : [{ m: b.M, mats: m, group: 'sit', ...o }]
+        ]
+          .filter((_, i) => !b.one || i === 0 || i === (b.one > 0 ? 1 : 2))
+          .concat(bit)
+      : [{ m: b.M, mats: m, group: 'sit', ...o }, ...bit]
   }
   seen(b, L) {
     if (b.st === 'gone') return false
@@ -1157,68 +1573,62 @@ export class Flock3 {
     f()
     gl.disable(gl.SCISSOR_TEST)
   }
-  /** Shadows of them all on the road, then the ones low enough to be under a streetcar's roof line. */
+  /** Shadows of birds and loose food on the road, then the food and the birds, whatever is higher in front. Not yet those before a streetcar. */
   low() {
     const { E, S } = this,
       eye = S.eye,
       L = V3.norm(E.def.L),
-      on = this.b.filter((b) => this.seen(b))
-    this.hi = []
-    if (!on.length) return
-    const bb = [1e9, 1e9, -1e9, -1e9]
+      on = this.b.filter((b) => this.seen(b)),
+      food = this.o.loose()
+    this.hi = null
+    if (!on.length && !food.length) return
+    const bb = [1e9, 1e9, -1e9, -1e9],
+      all = on.map((b) => [b, this.items(b)]),
+      lying = food.map((f) => ({ ...this.o.item(f), noshade: on.length > 0 && f.lit < 0.35 })),
+      at = [...on.map((b) => [b.x, b.y, b.z]), ...food.map((f) => f.p)],
+      foot = at.map(([x, y, z]) => [x - (L[0] / L[2]) * z, y - (L[1] / L[2]) * z])
     let top = 12
-    for (const b of on) {
-      const sx = b.x - (L[0] / L[2]) * b.z,
-        sy = b.y - (L[1] / L[2]) * b.z
-      bb[0] = Math.min(bb[0], b.x, sx)
-      bb[1] = Math.min(bb[1], b.y, sy)
-      bb[2] = Math.max(bb[2], b.x, sx)
-      bb[3] = Math.max(bb[3], b.y, sy)
-      top = Math.max(top, b.z)
+    for (const [x, y, z] of [...at, ...foot]) {
+      bb[0] = Math.min(bb[0], x)
+      bb[1] = Math.min(bb[1], y)
+      bb[2] = Math.max(bb[2], x)
+      bb[3] = Math.max(bb[3], y)
+      top = Math.max(top, z || 0)
     }
-    const all = on.map((b) => [b, this.items(b)]),
-      c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, top / 2],
-      r = Math.hypot(bb[2] - bb[0], bb[3] - bb[1], top) / 2 + 30
+    const c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, top / 2],
+      r = Math.hypot(bb[2] - bb[0], bb[3] - bb[1], top) / 2 + (on.length ? 30 : 13)
     S.eye = this.o.eye
-    S.begin(
-      all.flatMap((q) => q[1]),
-      c,
-      r,
-    )
+    S.begin([...lying, ...all.flatMap((q) => q[1])], c, r)
+    const near = on.filter((b) => b.z < 20)
     this.clip(
-      on.flatMap((b) => [
-        [b.x, b.y],
-        [b.x - (L[0] / L[2]) * b.z, b.y - (L[1] / L[2]) * b.z],
-      ]),
+      [...at, ...foot],
       () =>
         S.shadow(E.sn, {
-          soft: 0.05,
-          balls: on
-            .filter((b) => b.z < 20)
-            .flatMap((b) => [
-              [b.x - Math.cos(b.a) * 1.5, b.y - Math.sin(b.a) * 1.5, b.z + 8 * b.k, 5.2 * b.k],
-              [b.feet[0].x, b.feet[0].y, b.z + 0.8, 1.5],
-            ]),
-          ao: 0.7,
+          soft: on.length ? 0.05 : 0.035,
+          // by lamplight there are no birds, and the food's own light counts
+          ...(!on.length && { lit: Math.min(...food.map((f) => f.lit)), glow: food[0].glow }),
+          balls: [
+            ...food.map((f) => [f.p[0], f.p[1], Math.max(1.4, f.p[2]), f.e.half[1] * 0.95 * (f.left ?? 1)]),
+            ...near.map((b) => [b.x - Math.cos(b.a) * 1.5, b.y - Math.sin(b.a) * 1.5, b.z + 8 * b.k, 5.2 * b.k]),
+            ...near.map((b) => [b.feet[0].x, b.feet[0].y, b.z + 0.8, 1.5]),
+          ],
+          ao: on.length ? 0.7 : 0.8,
         }),
       48,
     )
-    const at = (q) => q.map(([b]) => this.shown(b.x, b.y, b.z)),
-      lo = all.filter(([b]) => b.z < 60),
-      hi = all.filter(([b]) => b.z >= 60)
-    this.hi = hi.flatMap((q) => q[1])
-    this.hiAt = at(hi)
-    if (lo.length)
-      this.clip(at(lo), () =>
-        S.draw(
-          E.sn,
-          lo.flatMap((q) => q[1]),
-        ),
-      )
+    const hi = all.filter(([b]) => this.o.before(b.x, b.y, b.z)),
+      lo = all.filter((q) => !hi.includes(q)),
+      seen = (q) => q.map(([b]) => this.shown(b.x, b.y, b.z))
+    if (hi.length) {
+      this.hi = hi.flatMap((q) => q[1])
+      this.hiAt = seen(hi)
+    }
+    if (lo.length || food.length) this.clip([...seen(lo), ...food.map((f) => this.shown(...f.p))], () => S.draw(E.sn, [...lying, ...lo.flatMap((q) => q[1])]))
     S.eye = eye
   }
+  /** The birds in front of a streetcar or over its roof. */
   high() {
-    if (!this.hi?.length) return
+    if (!this.hi) return
     const { S, E } = this,
       eye = S.eye
     S.eye = this.o.eye

@@ -232,6 +232,258 @@ describe('the pigeons', () => {
     sc.E.dark = false
     expect(sc.run(40, () => sc.flock.b.every((b: any) => b.st === 'walk'))).toBe(true)
   })
+
+  it('walk round the raccoon to get to something, not up against it', () => {
+    const { flock, run, E } = street()
+    const held = new Map<any, number>()
+    let longest = 0
+    let near = 0
+    let i = 0
+    run(900, () => {
+      if (i++ % 840 === 0) E.sc.tap(30 + Math.random() * (W - 60), 30 + Math.random() * (H - 60))
+      for (const b of flock.b) {
+        const [x, y] = b.was ?? [b.x, b.y]
+        b.was = [b.x, b.y]
+        if (b.st !== 'walk' || b.md !== 'go' || flock.o.gap(b.x, b.y)[0] > 40) {
+          held.delete(b)
+          continue
+        }
+        near++
+        // legs going, and no ground covered
+        const still = b.v > 8 && Math.hypot(b.x - x, b.y - y) < b.v * dt * 0.35
+        held.set(b, still ? (held.get(b) ?? 0) + dt : 0)
+        longest = Math.max(longest, held.get(b)!)
+      }
+    })
+    expect(near).toBeGreaterThan(300)
+    expect(longest).toBeLessThan(0.5)
+  })
+})
+
+describe('the pigeons and a piece of food', () => {
+  // How far a hot dog reaches from its middle: half its length and half its width, as drawn.
+  const [LONG, WIDE] = [10.3, 4.1]
+  /** Is (x, y) on this whole hot dog, or within `slack` of it? */
+  const on = (f: any, x: number, y: number, slack = 0): boolean => {
+    const a = Math.atan2(f.R[3], f.R[0])
+    const [dx, dy] = [x - f.p[0], y - f.p[1]]
+    return ((dx * Math.cos(a) + dy * Math.sin(a)) / (LONG + slack)) ** 2 + ((dy * Math.cos(a) - dx * Math.sin(a)) / (WIDE + slack)) ** 2 < 1
+  }
+  /** A hot dog on the road north of the track, and a raccoon that never comes for it. `each` sees every frame after it has landed. */
+  const ignored = (seconds: number, each: (f: any, sc: any) => unknown = () => {}, look: Look = 'clear') => {
+    const sc = street({ look })
+    sc.run(14)
+    sc.coon.toss(170, 66)
+    const [f] = sc.coon.food
+    const over = sc.run(seconds, () => {
+      sc.coon.startle()
+      return f.down && each(f, sc)
+    })
+    return { ...sc, f, over }
+  }
+  const beak = (b: any): number[] => b.rig.pt('head', [14.8, 0, 19.6])
+
+  it('eat it down stage by stage until there are only crumbs, and those go too', () => {
+    const stages: number[] = []
+    const { coon, flock, over, run } = ignored(150, (f, sc) => {
+      if (stages.at(-1) !== f.bite) stages.push(f.bite)
+      return !sc.coon.food.includes(f)
+    })
+    expect(stages).toEqual([0, 1, 2, 3])
+    expect(over).toBe(true)
+    expect(coon.litter.length).toBeGreaterThan(5)
+    expect(run(60, () => coon.litter.length < 3 && !flock.b.some((b: any) => b.bit))).toBe(true)
+  })
+
+  it('touch it with the beak, and it shifts and turns', () => {
+    let pecks = 0
+    let touching = 0
+    const start: number[] = []
+    let turned = 0
+    ignored(30, (f, { flock }) => {
+      const yaw = Math.atan2(f.R[3], f.R[0])
+      if (!start.length) start.push(f.p[0], f.p[1], yaw)
+      turned = Math.max(turned, Math.abs(Math.sin(yaw - start[2])))
+      if (f.pecked > pecks) {
+        pecks = f.pecked
+        // its corners are squarer than an ellipse
+        if (flock.b.some((b: any) => b.md === 'peck' && beak(b)[2] < 8 && on(f, beak(b)[0], beak(b)[1], 2))) touching++
+      }
+      return f.bite > 0
+    })
+    expect(pecks).toBeGreaterThan(8)
+    expect(touching / pecks).toBeGreaterThan(0.9)
+    expect(turned).toBeGreaterThan(0.1)
+  })
+
+  it('stand round it, never on it', () => {
+    let near = 0
+    let onIt = 0
+    for (const look of ['clear', 'snow'] as const)
+      ignored(
+        60,
+        (f, { flock }) => {
+          for (const b of flock.b) {
+            if (b.st !== 'walk' || Math.hypot(b.x - f.p[0], b.y - f.p[1]) > 40) continue
+            near++
+            if ([-5, 0, 3.5].some((l) => on(f, b.x + Math.cos(b.a) * l, b.y + Math.sin(b.a) * l))) onIt++
+          }
+          return f.bite > 0
+        },
+        look,
+      )
+    expect(near).toBeGreaterThan(2000)
+    expect(onIt).toBe(0)
+  })
+
+  it('run off with a bit in the beak, and another comes after', () => {
+    let far = 0
+    let from: number[] = []
+    let followed = false
+    const { over } = ignored(150, (_f, { flock }) => {
+      const b = flock.b.find((b: any) => b.bit && !b.bit.down)
+      if (!b) return false
+      if (!from.length) from = [b.x, b.y]
+      expect(Math.hypot(...b.bit.at.map((v: number, i: number) => v - beak(b)[i]))).toBeLessThan(3)
+      followed ||= flock.b.some((q: any) => q.chase === b)
+      far = Math.max(far, Math.hypot(b.x - from[0], b.y - from[1]))
+      return followed && far > 30
+    })
+    expect(over).toBe(true)
+  })
+
+  it('leave most of it to the raccoon, and get back when it comes', () => {
+    const sc = street()
+    const { flock, coon } = sc
+    let stolen = 0
+    let meals = 0
+    let was = ''
+    let crowded = 0
+    let i = 0
+    const { tear } = flock.o
+    flock.o.tear = (c: any) => (stolen++, tear(c))
+    sc.run(900, () => {
+      if (i++ % 840 === 0) sc.E.sc.tap(30 + Math.random() * (W - 60), 30 + Math.random() * (H - 60))
+      if (coon.st === 'lick' && was !== 'lick') meals++
+      if (coon.st === 'sniff' && was !== 'sniff')
+        crowded += flock.b.filter((b: any) => b.st === 'walk' && Math.hypot(b.x - coon.cur.p[0], b.y - coon.cur.p[1]) < 20).length
+      was = coon.st
+    })
+    // a piece comes apart in four
+    expect(meals).toBeGreaterThan(25)
+    expect(stolen).toBeGreaterThan(0)
+    expect(stolen / (stolen + meals * 4)).toBeLessThan(0.25)
+    expect(crowded).toBe(0)
+  })
+
+  it('are drawn with it, so that whichever is higher is in front', () => {
+    const sc = street()
+    sc.run(14)
+    sc.coon.toss(170, 66)
+    sc.run(2)
+    const drawn: any[][] = []
+    const { S } = sc.flock
+    S.begin = S.shadow = () => {}
+    S.draw = (_fb: unknown, items: any[]) => (drawn.push(items), undefined)
+    sc.flock.low()
+    sc.coon.draw()
+    const food = sc.coon.FM[sc.coon.food[0].i]
+    const passes = drawn.filter((items) => items.some((q) => q.m === food))
+    expect(passes.length).toBe(1)
+    expect(passes[0].filter((q) => q.group === 'sit' || q.group === 'body').length).toBeGreaterThan(3)
+  })
+})
+
+describe('the pigeons and the streetcar', () => {
+  // Its sides are 55 from the track, from 8 to 88 above the road, and the camera is 1000 up over (240, 430).
+  const [SIDE, ROOF, EYE] = [55, 88, [240, 430, 1000]]
+  const inCar = (M: any[], x: number, y: number, slack = 0): boolean =>
+    M.some((m) => m.seen && Math.abs((x - m.x) * m.c + (y - m.y) * m.n) < m.hl + 16 + slack && Math.abs((y - m.y) * m.c - (x - m.x) * m.n) < SIDE + slack)
+  /** Does the line from (x, y, z) up to the camera, or from there down to the road, go through the streetcar? */
+  const through = (M: any[], x: number, y: number, z: number, way: 'up' | 'down'): boolean => {
+    for (let h = way === 'up' ? z : 8; h < (way === 'up' ? ROOF : Math.min(z, ROOF)); h += 4) {
+      const k = (h - z) / (EYE[2] - z)
+      if (inCar(M, x + (EYE[0] - x) * k, y + (EYE[1] - y) * k)) return true
+    }
+    return false
+  }
+
+  it('are drawn after it just where they would cover it, at any height', () => {
+    const { flock, car, M, run } = street()
+    const wrong: number[][] = []
+    let over = 0
+    let under = 0
+    // with its front in the picture, and again with its back
+    for (const m of [M[0], M[M.length - 1]]) {
+      expect(run(90, () => car.off <= 0 && m.seen && m.x > 60 && m.x < W - 160)).toBe(true)
+      for (let z = 4; z < 145; z += 10)
+        for (let x = 0; x <= W; x += 6)
+          for (let y = -60; y < H + 60; y += 3) {
+            // not inside it, nor between two of its cars
+            if (z < ROOF && (inCar(M, x, y, 2) || M.filter((m) => m.seen && Math.hypot(x - m.x, y - m.y) < m.hl + 50).length > 1)) continue
+            const behind = z + 7 < ROOF && through(M, x, y, z + 7, 'up')
+            if (!behind && !through(M, x, y, z + 7, 'down')) continue
+            if (behind) under++
+            else over++
+            if (flock.o.before(x, y, z) === behind) wrong.push([x, y, z])
+          }
+    }
+    expect(Math.min(over, under)).toBeGreaterThan(500)
+    expect(wrong).toEqual([])
+  })
+
+  it.each([
+    { look: 'clear' as const, seed: 7, bell: false },
+    { look: 'fall' as const, seed: 11, bell: true },
+    { look: 'rain' as const, seed: 23, bell: false },
+    { look: 'snow' as const, seed: 31, bell: true },
+  ])('fly smoothly round it, and are never drawn across it or lost behind it ($look, seed $seed, bell: $bell)', ({ look, seed, bell }) => {
+    vi.spyOn(Math, 'random').mockImplementation(rng(seed))
+    const sc = street({ look })
+    const { flock, car, M } = sc
+    const last = new Map<any, any>()
+    const seen = { beside: 0, across: 0, cut: 0, hidden: 0, popped: 0, sideways: 0, fastest: 0, lurch: 0 }
+    let i = 0
+    sc.run(480, () => {
+      if (++i % 840 === 0) sc.E.sc.tap(30 + Math.random() * (W - 60), 30 + Math.random() * (H - 60))
+      const front = M[0]
+      if (bell && i % 1300 === 0 && car.off <= 0 && front.x > 60 && front.x < W) sc.E.sc.tap(front.x, front.y)
+      for (const b of flock.b) {
+        const [x, y] = flock.shown(b.x, b.y, b.z)
+        if (b.st === 'gone' || x < 0 || x > W || y < 0 || y > H) {
+          last.delete(b)
+          continue
+        }
+        const air = b.st === 'fly' || b.st === 'in'
+        const before = flock.o.before(b.x, b.y, b.z)
+        const z = b.z + 7
+        const behind = car.off <= 0 && z < ROOF && through(M, b.x, b.y, z, 'up')
+        const infront = car.off <= 0 && !behind && through(M, b.x, b.y, z, 'down')
+        if (behind) seen.hidden++
+        if (behind && before) seen.across++
+        if (infront && !before) seen.cut++
+        if (air && b.z < ROOF && car.off <= 0 && inCar(M, b.x, b.y, 60)) seen.beside++
+        const o = last.get(b)
+        if (o) {
+          const vx = (b.x - o.x) / dt
+          const vy = (b.y - o.y) / dt
+          if ((behind || infront) && o.before !== before) seen.popped++
+          if (air) {
+            seen.sideways = Math.max(seen.sideways, Math.abs(vy * Math.cos(b.a) - vx * Math.sin(b.a)))
+            seen.fastest = Math.max(seen.fastest, Math.hypot(vx, vy))
+            if (o.air && o.vx !== undefined) seen.lurch = Math.max(seen.lurch, Math.hypot(vx - o.vx, vy - o.vy))
+          }
+          last.set(b, { x: b.x, y: b.y, before, air, vx, vy })
+        } else last.set(b, { x: b.x, y: b.y, before, air })
+      }
+    })
+    expect(seen.beside).toBeGreaterThan(200)
+    expect(seen).toMatchObject({ across: 0, cut: 0, hidden: 0, popped: 0 })
+    // a flight is about 130 a second, all of it forward, and changes by a little every frame
+    expect(seen.sideways).toBeLessThan(30)
+    expect(seen.fastest).toBeLessThan(200)
+    expect(seen.lurch).toBeLessThan(24)
+  })
 })
 
 describe('the kinds of pigeon', () => {
