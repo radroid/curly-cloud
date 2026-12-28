@@ -1,4 +1,5 @@
-import { COMMON, VS_FULL, clamp, mix } from './engine'
+import { COMMON, POOL, VS_FULL, clamp, mix } from './engine'
+import { CAR } from './road'
 
 // Real 3D bodies inside the flat scenes: skinned meshes with fur, one sun with real shadows, and rigid-body physics.
 // World axes: x right, y down the screen, z up toward the viewer, in the scene's 480 x 320 units.
@@ -308,8 +309,17 @@ void main(){vec4 p=vec4(a_pos.xyz*32767.*u_q,1.);vec4 r0=vec4(0.),r1=r0,r2=r0;fo
  vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)),n=normalize(vec3(dot(r0.xyz,a_nrm.xyz),dot(r1.xyz,a_nrm.xyz),dot(r2.xyz,a_nrm.xyz))),d=vec3(dot(r0.xyz,a_dir.xyz),dot(r1.xyz,a_dir.xyz),dot(r2.xyz,a_dir.xyz));float dl=length(d);d=dl>1e-4?d/dl:vec3(0.);
  float t=u_nsh>1.?float(gl_InstanceID)/(u_nsh-1.):0.,L=a_col.a*u_len;q+=(n*(t*(1.-.42*t)*u_lie.x+u_ext)+(d*.95*u_lie.y+u_wind)*t*t)*L;
  v_p=q;v_n=n;v_d=d;v_b=p.xyz;v_c=vec4(a_col.rgb*a_col.rgb,a_col.a);v_x=vec3(t,a_nrm.w,a_dir.w);v_len=L;gl_Position=u_vp*vec4(q,1.);}`
+/** How much of the sun the bodies in a shadow map keep off w, softer the further the shadow falls. */
+const KEPT = `
+uniform sampler2D u_sm2;uniform mat4 u_lm2;uniform vec4 u_lb2;uniform float u_soft2; // the other shadow map, if it matters here
+float kept(sampler2D sm,mat4 lm,vec4 lb,float soft,vec3 w){float s=0.;if(lb.w>0.){vec3 q=(lm*vec4(w,1.)).xyz*.5+.5;if(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.&&q.z<1.){float a=h1(gl_FragCoord.xy)*6.283,bd=0.,bn=0.;float R=lb.w;
+  for(int i=0;i<12;i++){float r=sqrt((float(i)+.5)/12.),f=float(i)*2.39996+a;vec2 e=vec2(cos(f),sin(f))*r*soft*26./R*.5;float z=texture(sm,q.xy+e).r;if(z<q.z-.002){bd+=q.z-z;bn+=1.;}}
+  if(bn>0.){float pen=clamp(bd/bn*R*2.*soft*.55,.35,soft*26.)/R*.5;for(int i=0;i<20;i++){float r=sqrt((float(i)+.5)/20.),f=float(i)*2.39996+a;s+=step(texture(sm,q.xy+vec2(cos(f),sin(f))*r*pen).r,q.z-.002);}s/=20.;}}}
+ return s;}
+float other(vec3 w){return u_lb2.w>0.?kept(u_sm2,u_lm2,u_lb2,u_soft2,w):0.;}`
 const FS_3D =
   COMMON +
+  KEPT +
   `
 in vec3 v_p,v_n,v_d,v_b;in vec4 v_c;in vec3 v_x;in float v_len;out vec4 o;
 uniform sampler2D u_sm,u_sim;uniform mat4 u_lm;uniform vec4 u_lb;uniform vec3 u_L,u_amb,u_sunc,u_eye,u_deep,u_tint,u_gnd;uniform float u_dens,u_lit,u_nsh,u_wz,u_abs,u_wet,u_frost,u_t,u_spec,u_ca,u_fur;uniform int u_wm;uniform vec4 u_dust;uniform vec3 u_dustc,u_scale;uniform sampler2D u_br,u_tx,u_th;uniform vec3 u_brk;uniform vec4 u_str;uniform float u_txk;
@@ -333,7 +343,7 @@ void main(){float t=v_x.x,al=1.;vec3 c=v_c.rgb,N=normalize(v_n);bool fur=v_c.a>.
  if(u_wm==3)c=mix(c,u_dustc,smoothstep(1.9,.1,up+(n3(v_b*1.3)-.5)*2.));
  float wetk=u_wet;if(u_wm==1)wetk=max(wetk,smoothstep(3.,.2,up)*.55);if(u_wm==2)wetk=1.;c*=mix(1.,.55,wetk);c*=u_tint;if(u_frost>0.&&fur)c=mix(c,vec3(.75,.79,.86),smoothstep(.66,.8,n3(v_b*1.7+3.))*smoothstep(.45,.95,normalize(v_n).z)*t*.55*u_frost);
  vec3 L=normalize(u_L),V=normalize(u_eye-v_p),Hv=normalize(L+V);float ao=v_x.y,gl=v_x.z;ao*=fur?mix(.62,1.,t):1.;
- float nl=dot(N,L),df=fur?clamp((nl+.25)/1.25,0.,1.):max(nl,0.),sh=sun(v_p,normalize(v_n))*u_lit;if(u_brk.x>0.)sh*=1.-u_brk.x*texture(u_br,(v_p.xy-u_L.xy/u_L.z*v_p.z)/W+u_brk.yz,2.1).a;
+ float nl=dot(N,L),df=fur?clamp((nl+.25)/1.25,0.,1.):max(nl,0.),sh=sun(v_p,normalize(v_n))*(1.-.8*other(v_p))*u_lit;if(u_brk.x>0.)sh*=1.-u_brk.x*texture(u_br,(v_p.xy-u_L.xy/u_L.z*v_p.z)/W+u_brk.yz,2.1).a;
  float skyv=.5+.5*N.z;vec3 li=u_amb*mix(vec3(.42),vec3(1.),skyv)*ao+u_gnd*(1.-skyv)*ao*.8;float ca=u_wm==2?.45+u_ca*caustic(v_p.xy,u_t):1.;
  vec3 x=c*(li+u_sunc*df*sh*ca*mix(1.,ao,.35));
  if(fur){vec3 T=normalize(mix(normalize(v_n),v_d,.72));float th=dot(T,Hv),sp=pow(sqrt(max(0.,1.-th*th)),mix(26.,60.,wetk));x+=u_sunc*sh*sp*(.05+gl*.25+wetk*.32)*u_spec*(.35+.65*st)*mix(1.,sg,u_str.w)*mix(vec3(1.),c*3.,.5);float rim=pow(1.-max(dot(normalize(v_n),V),0.),3.);x+=c*(u_sunc*sh*.5+u_amb)*rim*t*.6;}
@@ -348,16 +358,29 @@ void main(){float t=v_x.x,al=1.;vec3 c=v_c.rgb,N=normalize(v_n);bool fur=v_c.a>.
  o=vec4(max(x,0.),al);}`
 const FS_DEPTH = `#version 300 es
 precision highp float;in vec4 v_c;in vec3 v_x;in vec3 v_p;uniform float u_cut;void main(){if(v_p.z<u_cut)discard;}`
-/** The shadow a body throws on a level surface at height u_pz, soft in proportion to how far it falls, plus contact darkening. */
+/** The shadow a body throws on a level surface at height u_pz, where nothing else has shaded it already, plus contact darkening. */
 const FS_CATCH =
   COMMON +
+  CAR +
+  KEPT +
   `
-in vec2 v_uv;out vec4 o;uniform sampler2D u_sm;uniform mat4 u_lm;uniform vec4 u_lb;uniform vec3 u_ratio;uniform float u_lit,u_pz,u_soft,u_aok;uniform vec4 u_sph[16];uniform int u_ns;uniform vec2 u_shift;
-void main(){vec2 p=wp(v_uv);vec3 w=vec3(p+u_shift,u_pz);float s=0.;if(u_lb.w>0.){vec3 q=(u_lm*vec4(w,1.)).xyz*.5+.5;if(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.&&q.z<1.){float a=h1(gl_FragCoord.xy)*6.283,bd=0.,bn=0.;float R=u_lb.w;
-  for(int i=0;i<12;i++){float r=sqrt((float(i)+.5)/12.),f=float(i)*2.39996+a;vec2 e=vec2(cos(f),sin(f))*r*u_soft*26./R*.5;float z=texture(u_sm,q.xy+e).r;if(z<q.z-.002){bd+=q.z-z;bn+=1.;}}
-  if(bn>0.){float pen=clamp(bd/bn*R*2.*u_soft*.55,.35,u_soft*26.)/R*.5;for(int i=0;i<20;i++){float r=sqrt((float(i)+.5)/20.),f=float(i)*2.39996+a;s+=step(texture(u_sm,q.xy+vec2(cos(f),sin(f))*r*pen).r,q.z-.002);}s/=20.;}}}
+in vec2 v_uv;out vec4 o;uniform sampler2D u_sm;uniform mat4 u_lm;uniform vec4 u_lb;uniform vec3 u_ratio,u_L;uniform float u_soft,u_lit,u_pz,u_aok;uniform vec4 u_sph[16];uniform int u_ns;uniform vec2 u_shift;
+void main(){vec2 p=wp(v_uv);vec3 w=vec3(p+u_shift,u_pz);float s=kept(u_sm,u_lm,u_lb,u_soft,w);if(s>0.)s*=1.-other(w);if(s>0.)for(int i=0;i<5;i++){if(i>=u_nc)break;s*=past(w.xy-u_car[i].xy,cos(u_car[i].z),sin(u_car[i].z),vec2(u_car[i].w,u_ce.y),-u_L.xy/u_L.z);}
  float ao=1.;for(int i=0;i<16;i++){if(i>=u_ns)break;vec3 d=u_sph[i].xyz-w;float r=u_sph[i].w,l=length(d);d.z=max(d.z,0.);ao*=1.-u_aok*clamp(d.z/l*r*r/max(l*l,r*r*.8),0.,.8);}
  o=vec4(mix(vec3(1.),u_ratio,s*u_lit)*ao,1);}`
+/** The same on something with a shape, such as the streetcar's roof: its corners as they are drawn, with their heights. */
+const VS_ONTO = `#version 300 es
+in vec3 a_h;out vec2 v_q;out vec3 v_w;uniform vec3 u_view,u_eye;void main(){v_q=a_h.xy;v_w=vec3(mix(a_h.xy,u_eye.xy,a_h.z/u_eye.z),a_h.z);gl_Position=vec4((a_h.x-u_view.x)*u_view.z/240.,(u_view.y-a_h.y)*u_view.z/160.,0,1);}`
+/** Thin rods throw shadows here too. They are given as the sun sees them: both ends, then half their width, how soft, and how dark. */
+const FS_ONTO =
+  COMMON +
+  POOL +
+  KEPT +
+  `
+in vec2 v_q;in vec3 v_w;out vec4 o;uniform sampler2D u_sm;uniform mat4 u_lm;uniform vec4 u_lb;uniform float u_soft;uniform vec3 u_amb,u_sunc,u_ax,u_ay;uniform vec4 u_rod[16],u_thick[16];uniform int u_nr;
+void main(){float sun=1.-kept(u_sm,u_lm,u_lb,u_soft,v_w);vec2 q=vec2(dot(v_w,u_ax),dot(v_w,u_ay));
+ for(int i=0;i<16;i++){if(i>=u_nr)break;vec2 a=q-u_rod[i].xy,b=u_rod[i].zw-u_rod[i].xy;vec4 t=u_thick[i];sun*=1.-t.z*(1.-smoothstep(t.x-t.y,t.x+t.y,length(a-b*clamp(dot(a,b)/dot(b,b),0.,1.))));}
+ vec3 a=u_amb*1.15;o=vec4(mix(a/(a+u_sunc*pool(v_q)),vec3(1.),sun),1);}`
 const FS_COPY = `#version 300 es
 precision highp float;in vec2 v_uv;out vec4 o;uniform sampler2D u_s;void main(){o=vec4(texture(u_s,v_uv).rgb,1);}`
 
@@ -377,7 +400,17 @@ export class Stage3 {
     this.models = {}
     this.list = []
     this.size = size
-    const t = (this.smt = gl.createTexture())
+    Object.assign(this, this.shadowMap())
+    this.aside = this.shadowMap()
+    this.eye = [240, 160 + 0.45 * 1200, 1200]
+    this.none = null
+  }
+  /** An empty shadow map: its texture and frame, the way into it, and its measures. */
+  shadowMap() {
+    const gl = this.gl,
+      size = this.size,
+      t = gl.createTexture(),
+      f = gl.createFramebuffer()
     gl.bindTexture(gl.TEXTURE_2D, t)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
     for (const [k, v] of [
@@ -387,16 +420,27 @@ export class Stage3 {
       [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
     ])
       gl.texParameteri(gl.TEXTURE_2D, k, v)
-    this.smf = gl.createFramebuffer()
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.smf)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0)
     gl.drawBuffers([gl.NONE])
     gl.readBuffer(gl.NONE)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    this.lm = new Float32Array(16)
-    this.lb = [0, 0, 0, 0]
-    this.eye = [240, 160 + 0.45 * 1200, 1200]
-    this.none = null
+    return { smt: t, smf: f, lm: new Float32Array(16), lb: [0, 0, 0, 0] }
+  }
+  /** Lay this shadow map aside and take up the other. What it holds can still be looked at: see other(). */
+  swap() {
+    const { smt, smf, lm, lb } = this
+    Object.assign(this, this.aside)
+    this.aside = { smt, smf, lm, lb }
+  }
+  /** No other map. It still needs a texture to look at. */
+  nothing() {
+    return { u_sm2: this.aside.smt, u_lb2: [0, 0, 0, 0] }
+  }
+  /** For draw() and shadow(): what is in the map laid aside throws shadows here too, `soft` ones. */
+  other(soft) {
+    const { smt, lm, lb } = this.aside
+    return { u_sm2: smt, u_lm2: lm, u_lb2: lb, u_soft2: soft }
   }
   /** Upload a baked model from public/models/king-street.json, or anything with the same shape. `a` is its data, unpacked. */
   model(d, a = unpack(d.b64)) {
@@ -508,12 +552,16 @@ export class Stage3 {
       b = -k / 160
     this.vp = new Float32Array([a, 0, 0, 0, 0, b, 0, 0, ((-ex + vx) / D) * a, ((-ey + vy) / D) * b, -1 / 420, -1 / D, -vx * a, -vy * b, 0, 1])
   }
+  /** The two directions across the sunlight, and the one to the sun. */
+  across() {
+    const L = V3.norm(this.E.def.L),
+      U = V3.norm(V3.cross(L, Math.abs(L[0]) > 0.9 ? [0, 1, 0] : [1, 0, 0]))
+    return [U, V3.cross(L, U), L]
+  }
   /** Begin a frame: what casts shadows, and the ball (centre, radius) that holds it all. Items: { m, mats, group, len, ... }. */
   begin(items, c, r, { cut = -1e4 } = {}) {
     const gl = this.gl,
-      L = V3.norm(this.E.def.L),
-      U = V3.norm(V3.cross(L, Math.abs(L[0]) > 0.9 ? [0, 1, 0] : [1, 0, 0])),
-      W2 = V3.cross(L, U),
+      [U, W2, L] = this.across(),
       m = this.lm,
       row = (a, i, s) => {
         m[i] = a[0] * s
@@ -553,8 +601,8 @@ export class Stage3 {
     const [s, c] = m.groups[q.group || 'body']
     gl.drawElementsInstanced(gl.TRIANGLES, c * 3, gl.UNSIGNED_SHORT, s * 6, n)
   }
-  /** Shadow and contact darkening on a level surface, blended on to fb. ratio: the shade colour over the sunlit colour. */
-  shadow(fb, { ratio, z = 0, soft = 0.1, lit = 1, glow = 0, balls = [], ao = 0.75, shift = [0, 0] } = {}) {
+  /** Shadow and contact darkening on a level surface, blended on to fb. ratio: the shade colour over the sunlit colour. but: what shades it already, the streetcar or other(). */
+  shadow(fb, { ratio, z = 0, soft = 0.1, lit = 1, glow = 0, balls = [], ao = 0.75, shift = [0, 0], but } = {}) {
     const E = this.E,
       gl = this.gl,
       d = E.def,
@@ -587,9 +635,59 @@ export class Stage3 {
       u_sph: sp,
       u_ns: Math.min(16, balls.length),
       u_shift: shift,
+      u_L: d.L,
+      u_nc: 0,
+      ...this.nothing(),
+      ...but,
     })
     E.quadDraw(pr)
     gl.disable(gl.BLEND)
+    E.into(fb)
+  }
+  /**
+   * The shadow on something with a shape that is already drawn: `skin` is its triangles, three numbers a corner, the place in the picture
+   * and the height. rods: thin things above it that aren't in the shadow map, [from, to, width, softness, darkness].
+   */
+  onto(fb, skin, { soft = 0.1, rods = [] } = {}) {
+    const E = this.E,
+      gl = this.gl,
+      d = E.def,
+      [ax, ay] = this.across(),
+      ends = new Float32Array(64),
+      thick = new Float32Array(64)
+    rods.slice(0, 16).forEach(([a, b, w, s, k], i) => {
+      ends.set([V3.dot(a, ax), V3.dot(a, ay), V3.dot(b, ax), V3.dot(b, ay)], i * 4)
+      thick.set([w / 2, s, k], i * 4)
+    })
+    gl.bindVertexArray(null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb.f)
+    gl.viewport(0, 0, fb.w, fb.h)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE)
+    const pr = E.prog('onto3', VS_ONTO, FS_ONTO)
+    E.use(pr, {
+      u_sm: this.smt,
+      u_lm: this.lm,
+      u_lb: this.lb,
+      u_soft: soft,
+      u_eye: this.eye,
+      u_amb: d.amb,
+      u_sunc: d.sun,
+      u_nt: 0,
+      ...d.night,
+      u_ax: ax,
+      u_ay: ay,
+      u_rod: ends,
+      u_thick: thick,
+      u_nr: Math.min(16, rods.length),
+    })
+    gl.bindBuffer(gl.ARRAY_BUFFER, E.vb)
+    gl.bufferData(gl.ARRAY_BUFFER, skin, gl.STREAM_DRAW)
+    for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i)
+    const a = gl.getAttribLocation(pr.p, 'a_h')
+    gl.enableVertexAttribArray(a)
+    gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 12, 0)
+    gl.drawArrays(gl.TRIANGLES, 0, skin.length / 3)
     E.into(fb)
   }
   /** A new picture. Its first draw() empties the depth buffer; the ones after it can still be hidden by what is already there. */
@@ -673,6 +771,7 @@ export class Stage3 {
           u_str: [0, 0, 0, 0],
           u_lie: [1, 1],
           u_txk: 0,
+          ...this.nothing(),
           ...common,
           ...q.u,
         },
@@ -723,7 +822,9 @@ export class Stage3 {
       gl.deleteBuffer(m.vb)
       gl.deleteBuffer(m.ib)
     }
-    gl.deleteTexture(this.smt)
-    gl.deleteFramebuffer(this.smf)
+    for (const m of [this, this.aside]) {
+      gl.deleteTexture(m.smt)
+      gl.deleteFramebuffer(m.smf)
+    }
   }
 }

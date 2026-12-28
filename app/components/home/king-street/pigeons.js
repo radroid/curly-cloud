@@ -1530,7 +1530,7 @@ export class Flock3 {
   // ---- drawing
   items(b) {
     const zoom = ((this.E.view[2] * this.E.cv.width) / W) * b.k,
-      o = { lit: b.lit, glow: b.glow, shells: zoom > 3.4 ? 4 : zoom > 2.4 ? 2 : 1, dens: 2.1, noshade: b.lit < 0.35 },
+      o = { lit: b.lit, glow: b.glow, shells: zoom > 3.4 ? 4 : zoom > 2.4 ? 2 : 1, dens: 2.1, noshade: this.dim(b.lit) },
       m = b.rig.m,
       bit = b.bit ? [this.o.item(b.bit)] : []
     return b.open
@@ -1543,7 +1543,11 @@ export class Flock3 {
           .concat(bit)
       : [{ m: b.M, mats: m, group: 'sit', ...o }, ...bit]
   }
-  seen(b, L) {
+  /** Is it dark enough where something is for it to have no shadow? By day only the streetcar takes the sun away, and it's known where. */
+  dim(lit) {
+    return lit < 0.35 && !!this.o.asleep?.()
+  }
+  seen(b) {
     if (b.st === 'gone') return false
     const [vx, vy, k] = this.E.view,
       a = W / 2 / k + 26,
@@ -1573,40 +1577,58 @@ export class Flock3 {
     f()
     gl.disable(gl.SCISSOR_TEST)
   }
-  /** Shadows of birds and loose food on the road, then the food and the birds, whatever is higher in front. Not yet those before a streetcar. */
-  low() {
+  /** The ball around birds, and around where the sun throws their shadows. */
+  ball(at, room) {
+    const { L } = this.E.def,
+      bb = [1e9, 1e9, -1e9, -1e9]
+    let top = 12
+    for (const [x, y, z] of at)
+      for (const k of [0, z]) {
+        const [a, b] = [x - (L[0] / L[2]) * k, y - (L[1] / L[2]) * k]
+        bb[0] = Math.min(bb[0], a)
+        bb[1] = Math.min(bb[1], b)
+        bb[2] = Math.max(bb[2], a)
+        bb[3] = Math.max(bb[3], b)
+        top = Math.max(top, z || 0)
+      }
+    return [[(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, top / 2], Math.hypot(bb[2] - bb[0], bb[3] - bb[1], top) / 2 + room]
+  }
+  /** Does a bird in the air throw its shadow within r of the point c? */
+  over(c, r) {
+    const [ax, ay, L] = this.S.across()
+    return this.b.some((b) => {
+      const d = [b.x - c[0], b.y - c[1], b.z - c[2]]
+      return b.st !== 'gone' && b.z > 12 && V3.dot(d, L) > 0 && Math.hypot(V3.dot(d, ax), V3.dot(d, ay)) < r + 26 * b.k
+    })
+  }
+  /**
+   * Shadows of birds and loose food on the road, then the food and the birds, whatever is higher in front. Not yet those before a streetcar.
+   * `coon`: the raccoon's shadow map, laid aside meanwhile.
+   */
+  low(coon) {
     const { E, S } = this,
+      { L } = E.def,
       eye = S.eye,
-      L = V3.norm(E.def.L),
       on = this.b.filter((b) => this.seen(b)),
       food = this.o.loose()
-    this.hi = null
+    this.hi = []
+    S.lb = [0, 0, 0, 0]
     if (!on.length && !food.length) return
-    const bb = [1e9, 1e9, -1e9, -1e9],
-      all = on.map((b) => [b, this.items(b)]),
-      lying = food.map((f) => ({ ...this.o.item(f), noshade: on.length > 0 && f.lit < 0.35 })),
+    const all = on.map((b) => [b, this.items(b)]),
+      lying = food.map((f) => ({ ...this.o.item(f), noshade: on.length > 0 && this.dim(f.lit) })),
       at = [...on.map((b) => [b.x, b.y, b.z]), ...food.map((f) => f.p)],
       foot = at.map(([x, y, z]) => [x - (L[0] / L[2]) * z, y - (L[1] / L[2]) * z])
-    let top = 12
-    for (const [x, y, z] of [...at, ...foot]) {
-      bb[0] = Math.min(bb[0], x)
-      bb[1] = Math.min(bb[1], y)
-      bb[2] = Math.max(bb[2], x)
-      bb[3] = Math.max(bb[3], y)
-      top = Math.max(top, z || 0)
-    }
-    const c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, top / 2],
-      r = Math.hypot(bb[2] - bb[0], bb[3] - bb[1], top) / 2 + (on.length ? 30 : 13)
     S.eye = this.o.eye
-    S.begin([...lying, ...all.flatMap((q) => q[1])], c, r)
+    S.begin([...lying, ...all.flatMap((q) => q[1])], ...this.ball(at, on.length ? 30 : 13))
     const near = on.filter((b) => b.z < 20)
     this.clip(
       [...at, ...foot],
       () =>
         S.shadow(E.sn, {
           soft: on.length ? 0.05 : 0.035,
+          but: { ...this.o.car(), ...coon },
           // by lamplight there are no birds, and the food's own light counts
-          ...(!on.length && { lit: Math.min(...food.map((f) => f.lit)), glow: food[0].glow }),
+          ...(!on.length && this.o.asleep?.() && { lit: Math.min(...food.map((f) => f.lit)), glow: food[0].glow }),
           balls: [
             ...food.map((f) => [f.p[0], f.p[1], Math.max(1.4, f.p[2]), f.e.half[1] * 0.95 * (f.left ?? 1)]),
             ...near.map((b) => [b.x - Math.cos(b.a) * 1.5, b.y - Math.sin(b.a) * 1.5, b.z + 8 * b.k, 5.2 * b.k]),
@@ -1616,25 +1638,47 @@ export class Flock3 {
         }),
       48,
     )
-    const hi = all.filter(([b]) => this.o.before(b.x, b.y, b.z)),
-      lo = all.filter((q) => !hi.includes(q)),
-      seen = (q) => q.map(([b]) => this.shown(b.x, b.y, b.z))
-    if (hi.length) {
-      this.hi = hi.flatMap((q) => q[1])
-      this.hiAt = seen(hi)
-    }
-    if (lo.length || food.length) this.clip([...seen(lo), ...food.map((f) => this.shown(...f.p))], () => S.draw(E.sn, [...lying, ...lo.flatMap((q) => q[1])]))
+    this.hi = all.filter(([b]) => this.o.before(b.x, b.y, b.z))
+    const lo = all.filter((q) => !this.hi.includes(q))
+    if (lo.length || food.length)
+      this.clip([...lo.map(([b]) => this.shown(b.x, b.y, b.z)), ...food.map((f) => this.shown(...f.p))], () =>
+        S.draw(E.sn, [...lying, ...lo.flatMap((q) => q[1])], coon),
+      )
+    S.eye = eye
+  }
+  /** Shadows on the streetcar's roof, once it is drawn: `skin` is its shape, and `rods` are the thin things over it. */
+  roof(skin, rods) {
+    const { S, E } = this,
+      eye = S.eye,
+      cast = this.b.filter((b) => b.st !== 'gone' && (this.o.above(b.x, b.y, b.z) || this.hi.some((q) => q[0] === b)))
+    S.eye = this.o.eye
+    if (cast.length)
+      S.begin(
+        cast.flatMap((b) => this.items(b)),
+        ...this.ball(
+          cast.map((b) => [b.x, b.y, b.z]),
+          30,
+        ),
+      )
+    else S.lb = [0, 0, 0, 0]
+    S.onto(E.sn, skin, { soft: 0.05, rods })
     S.eye = eye
   }
   /** The birds in front of a streetcar or over its roof. */
   high() {
-    if (!this.hi) return
+    if (!this.hi.length) return
     const { S, E } = this,
       eye = S.eye
     S.eye = this.o.eye
     S.camera()
-    S.lb = [0, 0, 0, 0]
-    this.clip(this.hiAt, () => S.draw(E.sn, this.hi))
+    this.clip(
+      this.hi.map(([b]) => this.shown(b.x, b.y, b.z)),
+      () =>
+        S.draw(
+          E.sn,
+          this.hi.flatMap((q) => q[1]),
+        ),
+    )
     S.eye = eye
   }
 }

@@ -680,12 +680,14 @@ export const KING_STREET = {
         const a = Math.abs(q)
         return a > 0.74 ? 0.94 * Math.sqrt(Math.max(0, 1 - ((a - 0.74) / 0.26) ** 2)) : 1 - 0.06 * (a / 0.74) ** 2
       }
-    const roof = (m) =>
+    /** A corner of the streetcar with its height, to throw shadows on: `p` is where it is drawn, and its scale there. */
+    const tall = (p) => [p[0], p[1], CC[2] * (1 - 1 / p[2])]
+    const roof = (m, V = P) =>
       strip(
         cols(m).map((lx) => {
           const w = taper(m, lx),
             f = front(m, lx)
-          return QF.map((q) => P(wd(m, lx - bow(q) * f, q * w, mix(Z1, Z2, hq(q))), (lx + m.hl) / (2 * m.hl), q / 2 + 0.5, [-m.c, -m.n]))
+          return QF.map((q) => V(wd(m, lx - bow(q) * f, q * w, mix(Z1, Z2, hq(q))), (lx + m.hl) / (2 * m.hl), q / 2 + 0.5, [-m.c, -m.n]))
         }),
       )
     const wall = (m) => {
@@ -721,7 +723,7 @@ export const KING_STREET = {
         const d = m.rev ? -1 : 1
         return wd(m, d * (ahead ? m.hl + 1 : -m.hl - 1), d * q * HW, z)
       },
-      bell = (a, b) => {
+      bell = (a, b, V = P) => {
         const t = a.rev ? 1 : -1
         return strip(
           [0, 1, 2, 3, 4].map((i) => {
@@ -736,7 +738,12 @@ export const KING_STREET = {
             ].map(([q, z], j) => {
               const p = join(a, false, q, z),
                 r = join(b, true, q, z)
-              return P([mix(p[0], r[0], k), mix(p[1], r[1], k)], k, j === 5 ? 1 : q / 2 + 0.5, [t * a.c, t * a.n])
+              return V(
+                [0, 1, 2].map((i) => mix(p[i], r[i], k)),
+                k,
+                j === 5 ? 1 : q / 2 + 0.5,
+                [t * a.c, t * a.n],
+              )
             })
           }),
         )
@@ -752,11 +759,11 @@ export const KING_STREET = {
             return Math.abs(lx) < m.hl + 29 + pad && Math.abs(ly) < HW + pad
           }),
       )
-    const under = (x, y) =>
+    const under = (x, y, pad = 0) =>
       M.some((m) => {
         if (!m.seen) return false
         const [lx, ly] = local(m, x, y)
-        return Math.abs(lx) < m.hl + 20 && Math.abs(ly) < HW
+        return Math.abs(lx) < m.hl + 20 + pad && Math.abs(ly) < HW + pad
       })
     // The strip of the picture that a passing streetcar covers: its far edge and its near edge, every 8 units from x = -64. The roof
     // leans over the far side of the track, and on the bends the sections swing out.
@@ -798,6 +805,17 @@ export const KING_STREET = {
               if (Math.abs(lx) < m.hl + 14 && Math.abs(ly) < HW) return 0
             }
       return 1
+    }
+    /** The same for the shaders. */
+    const shade = () => {
+      const a = new Float32Array(20)
+      let n = 0
+      for (const m of M)
+        if (m.seen) {
+          const f = cab(m) ? 4 : 0
+          a.set([m.x + m.c * f, m.y + m.n * f, m.a, m.hl + (f ? 20 : 17)], n++ * 4)
+        }
+      return { u_car: a, u_ce: [0, HW, Z1], u_nc: n }
     }
     /** All the light that comes down at (x, y): sun, or street lamp. And what a lit streetcar adds from the side. */
     const lightAt = (x, y, z) => sunAt(x, y, z) * pool(x, y),
@@ -1027,6 +1045,8 @@ export const KING_STREET = {
       asleep: () => n > 0.35,
       tram,
       before,
+      above: (x, y, z) => z > Z1 && under(x + 0.62 * (z - Z2), y + 0.71 * (z - Z2), 26),
+      car: shade,
       gap,
       raccoon() {
         measure()
@@ -1152,16 +1172,7 @@ export const KING_STREET = {
       'king',
       FS_CONCRETE(RAIL_KING, '1.7', SURF_KING),
       FS_DAYLIT(RAIL_KING, WIRE_KING),
-      () => {
-        const a = new Float32Array(20)
-        let n = 0
-        for (const m of M)
-          if (m.seen) {
-            const f = cab(m) ? 4 : 0
-            a.set([m.x + m.c * f, m.y + m.n * f, m.a, m.hl + (f ? 20 : 17)], n++ * 4)
-          }
-        return { u_car: a, u_ce: [0, HW, 74], u_nc: n, ...sky?.ground }
-      },
+      () => ({ ...shade(), ...sky?.ground }),
       look.snow && FS_SNOW(LANE_KING),
     )
     const sky =
@@ -1172,6 +1183,7 @@ export const KING_STREET = {
             up,
             top: Z2,
             roof: under,
+            sun: sunAt,
             lamp: (x, y) => pool(x, y),
             beam: (x, y) => beam(x, y) * NIGHT.head[1],
             streaks: (m, col, al) => E.mesh(m, ON, { u_mode: 1, u_col: col, u_alpha: al }),
@@ -1194,6 +1206,21 @@ export const KING_STREET = {
         return [ax * m.c - ay * m.n, ax * m.n + ay * m.c]
       }
       return null
+    }
+    // The arm on its roof: along the section, across it and up, at both ends of each part. Then how thick, and its colour.
+    const ARM = [
+      [[44, 0, Z2 + 34], [-14, 0, Z2 + 4], 4.4, [0.035, 0.035, 0.04]],
+      [[-6, 0, 146], [44, 0, Z2 + 34], 3, [0.035, 0.035, 0.04]],
+      [[-8, -26, 146], [-8, 26, 146], 2.2, [0.06, 0.06, 0.065]],
+      [[-1, -24, 146], [-1, 24, 146], 2.2, [0.06, 0.06, 0.065]],
+    ]
+    /** What the arm and its wire are to the sun on the roof: the higher they are, the softer their shadows. */
+    const rods = () => {
+      const m = M[2],
+        on = ([lx, ly, z]) => [m.x + lx * m.c - ly * m.n, m.y + lx * m.n + ly * m.c, z],
+        o = m.seen ? ARM.map(([a, b, w]) => [on(a), on(b), w, 0.5 + 0.024 * ((a[2] + b[2]) / 2 - Z2), 0.9]) : []
+      for (let x = -160; x < 640; x += 100) o.push([[x, fy(x) - 1, 148], [x + 100, fy(x + 100) - 1, 148], 1.6, 0.6, 0.5])
+      return o
     }
     const line = (pts, w, col, al = 1) => E.mesh(ribbon(pts, w), ON, { u_mode: 1, u_col: col, u_alpha: al })
     return {
@@ -1317,19 +1344,26 @@ export const KING_STREET = {
         coon.S.fresh()
         sky?.low()
         coon.bits()
-        flock.low()
-        coon.draw()
-        const shade = SUN.map((v) => v * 0.16)
+        // the raccoon and the pigeons shade each other, and neither throws a shadow where the other's already is
+        coon.cast()
+        coon.S.swap()
+        flock.low(coon.S.other(0.1))
+        coon.S.swap()
+        coon.draw(flock.over(...coon.ball()) ? coon.S.other(0.05) : undefined)
+        const side = SUN.map((v) => v * 0.16)
         for (let i = M.length - 1; i >= 0; i--) {
           const m = M[i]
           if (!m.seen) continue
-          E.mesh(wall(m), SD[m.kind], { u_bump: 0.2, u_spec: 0.1, u_sunc: shade, u_amb: E.def.amb.map((v) => v * 1.25) })
+          E.mesh(wall(m), SD[m.kind], { u_bump: 0.2, u_spec: 0.1, u_sunc: side, u_amb: E.def.amb.map((v) => v * 1.25) })
           if (on) E.mesh(wall(m), SG[m.kind], { u_mode: 3, u_emi: 0.95, u_alpha: on })
           if (cab(m)) E.mesh(nose(m), NS, { u_bump: 0.2, u_spec: 0.5, u_sunc: SUN.map((v) => v * (m.rev ? 0.8 : 0.55)) })
           if (on && cab(m)) E.mesh(nose(m), NG, { u_mode: 3, u_emi: m.rev ? 0.5 : 1.7, u_alpha: on })
           E.mesh(roof(m), RF[m.kind], { u_bump: 0.75, u_spec: look.wet ? 1.2 : 0.55, u_snow: look.snow || 0 })
         }
         for (let i = M.length - 1; i > 0; i--) if (M[i].seen || M[i - 1].seen) E.mesh(bell(M[i - 1], M[i]), BL, { u_bump: 0.8, u_spec: 0.25 })
+        const skin = M.flatMap((m, i) => [...(m.seen ? [roof(m, tall)] : []), ...(i && (m.seen || M[i - 1].seen) ? [bell(M[i - 1], m, tall)] : [])])
+        if (skin.length) flock.roof(pile(skin), rods())
+        sky?.roof()
         const lit = flash(),
           pt = []
         // it shows wherever you look: the side lamps flash along its whole length
@@ -1367,18 +1401,10 @@ export const KING_STREET = {
       top() {
         const m = M[2]
         if (m.seen) {
-          const b1 = wd(m, -14, 0, Z2 + 4),
-            el = wd(m, 44, 0, Z2 + 34),
-            hd = wd(m, -6, 0, 146),
-            a = wd(m, -8, -26, 146),
-            b = wd(m, -8, 26, 146),
-            a2 = wd(m, -1, -24, 146),
-            b2 = wd(m, -1, 24, 146),
-            K = [0.035, 0.035, 0.04]
-          line([el, mix2(el, b1), b1], 4.4, K)
-          line([hd, mix2(hd, el), el], 3, K)
-          line([a, mix2(a, b), b], 2.2, [0.06, 0.06, 0.065])
-          line([a2, mix2(a2, b2), b2], 2.2, [0.06, 0.06, 0.065])
+          for (const [p, q, w, col] of ARM) {
+            const [a, b] = [wd(m, ...p), wd(m, ...q)]
+            line([a, mix2(a, b), b], w, col)
+          }
         }
         // no bird flies above the wires
         flock.high()
@@ -1393,5 +1419,15 @@ export const KING_STREET = {
       },
     }
   },
+}
+/** Meshes one after the other. */
+const pile = (list) => {
+  const o = new Float32Array(list.reduce((n, m) => n + m.length, 0))
+  let n = 0
+  for (const m of list) {
+    o.set(m, n)
+    n += m.length
+  }
+  return o
 }
 const mix2 = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]

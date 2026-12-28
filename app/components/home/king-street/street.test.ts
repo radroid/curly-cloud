@@ -597,6 +597,7 @@ describe('the pigeons and a piece of food', () => {
     const { S } = sc.flock
     S.begin = S.shadow = () => {}
     S.draw = (_fb: unknown, items: any[]) => (drawn.push(items), undefined)
+    sc.coon.cast()
     sc.flock.low()
     sc.coon.draw()
     const food = sc.coon.FM[sc.coon.food[0].i]
@@ -698,6 +699,85 @@ describe('the pigeons and the streetcar', () => {
   })
 })
 
+describe('shadows in the sun', () => {
+  // What each part of the picture is given to throw shadows with, noted as the frame is drawn.
+  function drawing(options = {}) {
+    const scene = street(options)
+    const { S } = scene.coon
+    const told: any = {}
+    let casting: any[] = []
+    S.begin = (items: any[], _c: number[], r: number) => {
+      casting = items.map((q) => q.mats)
+      S.lb = [0, 0, 0, r]
+    }
+    S.shadow = (_fb: unknown, how: any) => (told.road ??= how.but)
+    S.onto = (_fb: unknown, skin: Float32Array, how: any) => (told.roof = { skin, rods: how.rods, casting: S.lb[3] ? casting : [] })
+    S.draw = (_fb: unknown, items: any[], others: any) => {
+      if (items === scene.coon.parts) told.coon = others
+    }
+    const draw = () => {
+      for (const k in told) delete told[k]
+      scene.over()
+      return told
+    }
+    return { ...scene, draw }
+  }
+  /** Where the sun throws the shadow of a bird, on something `z` above the road. */
+  const falls = (b: any, z: number) => [b.x + (0.45 / 0.73) * (b.z - z), b.y + (0.52 / 0.73) * (b.z - z)]
+
+  it('a bird over the streetcar throws its shadow on the roof, and the road under it stays as it is', () => {
+    const { run, flock, M, draw } = drawing()
+    const ROOF = 88
+    const seen = { over: 0, noRoof: 0, through: 0 }
+    let i = 0
+    run(240, () => {
+      if (i++ % 4) return
+      const over = flock.b.filter((b: any) => {
+        if (b.st === 'gone' || b.z < ROOF + 4) return false
+        const [x, y] = falls(b, ROOF)
+        return M.some((m: any) => m.seen && Math.abs((x - m.x) * m.c + (y - m.y) * m.n) < m.hl && Math.abs(-(x - m.x) * m.n + (y - m.y) * m.c) < 50)
+      })
+      if (!over.length) return
+      const { roof, road } = draw()
+      seen.over++
+      if (over.some((b: any) => !roof.casting.includes(b.rig.m))) seen.noRoof++
+      // the road is told where every section is, so that nothing is shaded twice
+      if (road.u_nc !== M.filter((m: any) => m.seen).length) seen.through++
+      return seen.over > 150
+    })
+    expect(seen.over).toBeGreaterThan(100)
+    expect(seen).toMatchObject({ noRoof: 0, through: 0 })
+  })
+
+  it('a bird between the raccoon and the sun shades its back, and they never darken the same spot of road twice', () => {
+    const { run, flock, coon, draw } = drawing()
+    const seen = { over: 0, noShade: 0, twice: 0 }
+    run(400, () => {
+      const [cx, cy, cz] = coon.rig.ix.spine.at
+      const on = flock.b.some((b: any) => b.st !== 'gone' && b.z > cz + 20 && Math.hypot(falls(b, cz)[0] - cx, falls(b, cz)[1] - cy) < 45)
+      if (!on) return
+      const told = draw()
+      seen.over++
+      if (!(told.coon?.u_lb2[3] > 0)) seen.noShade++
+      if (!(told.road.u_lb2[3] > 0)) seen.twice++
+    })
+    expect(seen.over).toBeGreaterThan(20)
+    expect(seen).toMatchObject({ noShade: 0, twice: 0 })
+  })
+
+  it('the arm and its wire shade the roof whether or not there are birds', () => {
+    const { run, M, draw } = drawing({ dark: true })
+    expect(run(60, () => M[2].seen && M[2].x > 100 && M[2].x < 380)).toBe(true)
+    const { skin, rods } = draw().roof
+    // the roof and the folds between its sections, as triangles
+    expect(skin.length % 9).toBe(0)
+    for (let i = 2; i < skin.length; i += 3) if (!(skin[i] > 7 && skin[i] < 89)) throw new Error(`a corner ${skin[i]} above the road`)
+    expect(rods.length).toBeLessThanOrEqual(16)
+    // four parts of the arm, all between the roof and the wire
+    expect(rods.filter(([a, b]: number[][]) => a[2] !== 148 && a[2] > 88 && b[2] > 88)).toHaveLength(4)
+  })
+})
+
 describe('the kinds of pigeon', () => {
   const { pigeon } = models
   const kinds = Object.keys(SIZE)
@@ -741,6 +821,7 @@ describe('fall leaves', () => {
       D: light,
       up: (x, y) => [x, y, 1],
       roof: inside,
+      sun: () => 1,
       top: ROOF,
       lamp: () => 1,
       beam: () => 0,
@@ -758,5 +839,42 @@ describe('fall leaves', () => {
     }
     expect(through).toBe(0)
     expect(leaves.filter((f) => f.z === 0).length).toBeGreaterThan(5)
+  })
+
+  it('shade the roof of a streetcar they fall over, or the open road, and nothing in its shade', () => {
+    const E: any = new Engine(canvas())
+    E.spr = []
+    const { leaves, low, roof } = weather(E, LOOKS.fall, {
+      D: { amb: [1, 1, 1], sun: [1, 1, 1] },
+      up: (x, y, z) => [x, y, 1 + z / 1000],
+      roof: inside,
+      // it stands in the way of the sun a little further along
+      sun: (x: number) => (x > 160 && x < 380 ? 0 : 1),
+      top: ROOF,
+      lamp: () => 1,
+      beam: () => 0,
+      streaks: () => {},
+      raccoon: () => ({ x: -500, y: 0, v: 0 }),
+      wind: () => null,
+      beside: (x, d) => [x, 160 + d],
+    })
+    let shadows = 0
+    vi.spyOn(E, 'mesh').mockImplementation((mesh: any, _picture: unknown, how: any) => {
+      if (how.u_mode === 1) shadows += mesh.length / 36
+    })
+    const shaded = (x: number, z: number) => {
+      leaves.length = 1
+      Object.assign(leaves[0], { x, y: 100, z })
+      const count = (part: () => void) => {
+        shadows = 0
+        part()
+        return shadows
+      }
+      return { road: count(low), roof: count(roof) }
+    }
+    expect(shaded(240, 120)).toEqual({ road: 0, roof: 1 })
+    expect(shaded(60, 60)).toEqual({ road: 1, roof: 0 })
+    // lying in the streetcar's shade
+    expect(shaded(350, 0)).toEqual({ road: 0, roof: 0 })
   })
 })
