@@ -126,6 +126,7 @@ export function Peek({ word, href, lean = 'left', children }: PeekProps): React.
       ) : (
         <a href={href} target="_blank" rel="noopener" {...link}>
           {word}
+          <span className="sr-only"> (opens in a new tab)</span>
           {lifted}
         </a>
       )}
